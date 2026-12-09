@@ -275,7 +275,7 @@ class _HymnsHomeScreenState extends State<HymnsHomeScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('ألحان بالصوت والنص والحزات', style: context.heading(size: 18)),
-                      Text('٥٠٠+ لحن قبطي وعربي · من copticalhan.com', style: TextStyle(fontSize: 12, color: c.textSoft)),
+                      Text('ألحان قبطية وعربية · من copticalhan.com', style: TextStyle(fontSize: 12, color: c.textSoft)),
                     ]),
                   ),
                   Icon(Icons.chevron_left, color: c.text, size: 20),

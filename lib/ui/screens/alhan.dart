@@ -21,11 +21,10 @@ class AlhanHymn {
       : id = j['i'] as String,
         title = j['t'] as String,
         text = j['x'] as String?,
-        english = j['e'] as String?,
         coptic = j['c'] as String?,
         images = j['m'] == null ? const [] : (j['m'] is List ? List<String>.from(j['m'] as List) : [j['m'] as String]);
   final String id, title;
-  final String? text, english, coptic;
+  final String? text, coptic;
   final List<String> images;
 }
 
@@ -73,7 +72,7 @@ class AlhanScreen extends StatelessWidget {
           return ListView(
             padding: EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 40),
             children: [
-              ScreenHeader('مكتبة الألحان', subtitle: 'صوت ونص وحزات — من copticalhan.com', onBack: () => Navigator.pop(context)),
+              ScreenHeader('مكتبة الألحان', subtitle: 'ألحان قبطية وعربية بالصوت والنص والحزات', onBack: () => Navigator.pop(context)),
               if (cats == null)
                 const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
               else ...[
@@ -140,7 +139,7 @@ class _AlhanCategoryState extends State<AlhanCategoryScreen> {
                 decoration: BoxDecoration(border: Border(top: BorderSide(color: c.hairline))),
                 child: Row(children: [
                   Expanded(child: Text(h.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: c.text))),
-                  if (h.coptic != null || h.english != null) Icon(Icons.headphones, size: 17, color: c.navGlow),
+                  if (h.coptic != null) Icon(Icons.headphones, size: 17, color: c.navGlow),
                   if (h.text != null) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: Icon(Icons.notes, size: 17, color: c.textFaint)),
                   if (h.images.isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: Icon(Icons.image_outlined, size: 17, color: c.textFaint)),
                 ]),
@@ -163,15 +162,12 @@ class AlhanHymnScreen extends StatefulWidget {
 class _AlhanHymnState extends State<AlhanHymnScreen> {
   Map<String, String>? _text;
   bool _loadingText = false, _textFailed = false;
-  bool _coptic = true;
-  String? _track; // 'c' أو 'e'
 
   AlhanHymn get h => widget.h;
 
   @override
   void initState() {
     super.initState();
-    _track = h.coptic != null ? 'c' : (h.english != null ? 'e' : null);
     if (h.text != null) _fetchText();
   }
 
@@ -194,10 +190,10 @@ class _AlhanHymnState extends State<AlhanHymnScreen> {
   String _url(String p) => '$alhanBase${p.split('/').map(Uri.encodeComponent).join('/')}';
 
   void _play() {
-    final p = _track == 'c' ? h.coptic : h.english;
+    final p = h.coptic;
     if (p == null) return;
     RadioPlayer.instance.playUrl(
-      id: '${h.id}_$_track',
+      id: '${h.id}_c',
       title: h.title,
       artist: 'copticalhan.com',
       url: _url(p),
@@ -222,16 +218,6 @@ class _AlhanHymnState extends State<AlhanHymnScreen> {
           radius: 18,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: Column(children: [
-            if (h.coptic != null && h.english != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: const [ButtonSegment(value: 'c', label: Text('قبطي')), ButtonSegment(value: 'e', label: Text('إنجليزي'))],
-                  selected: {_track!},
-                  onSelectionChanged: (s) => setState(() => _track = s.first),
-                ),
-              ),
             Slider(
               value: max > 0 ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble() : 0,
               max: max > 0 ? max : 1,
@@ -285,25 +271,12 @@ class _AlhanHymnState extends State<AlhanHymnScreen> {
     }
     final t = _text;
     if (t == null) return const SizedBox.shrink();
-    final hasC = t['Coptic'] != null, hasE = t['English'] != null;
-    final showC = _coptic && hasC || !hasE;
-    final raw = (showC ? t['Coptic'] : t['English']) ?? '';
-    final body = showC
-        ? Text(copticFromLegacy(raw), textDirection: TextDirection.ltr, style: GoogleFonts.notoSansCoptic(fontSize: 22, height: 1.9, color: c.text))
-        : Text(raw, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 18, height: 1.7, color: c.text));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (hasC && hasE)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [ButtonSegment(value: true, label: Text('ⲙⲉⲧⲣⲉⲙⲛ̀ⲭⲏⲙⲓ')), ButtonSegment(value: false, label: Text('English'))],
-            selected: {showC},
-            onSelectionChanged: (s) => setState(() => _coptic = s.first),
-          ),
-        ),
-      Align(alignment: Alignment.centerLeft, child: body),
-    ]);
+    final raw = t['Coptic'];
+    if (raw == null) return Text('مافيش نص قبطي لهذا اللحن', style: TextStyle(color: c.textFaint));
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Text(copticFromLegacy(raw), textDirection: TextDirection.ltr, style: GoogleFonts.notoSansCoptic(fontSize: 22, height: 1.9, color: c.text)),
+    );
   }
 
   @override
@@ -316,7 +289,7 @@ class _AlhanHymnState extends State<AlhanHymnScreen> {
         padding: EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 40),
         children: [
           ScreenHeader(h.title, subtitle: widget.category, onBack: () => Navigator.pop(context)),
-          if (_track != null) _player(),
+          if (h.coptic != null) _player(),
           const SizedBox(height: 14),
           _body(),
           for (final im in h.images)
