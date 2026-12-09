@@ -7,6 +7,7 @@ import '../../data/hymn_favorites.dart';
 import '../../data/net.dart' show normalizeArabic;
 import '../../data/tasbeha.dart';
 import '../glass.dart';
+import 'alhan.dart';
 import '../theme.dart';
 
 /// موعد قادم يظهر في «قادم»: اسمه، وتاريخه، والمكان اللي يفتحه.
@@ -263,6 +264,23 @@ class _HymnsHomeScreenState extends State<HymnsHomeScreen> {
                     },
                   ),
               ], ratio: 1.15),
+              _label('مكتبة الألحان بالصوت'),
+              GlassPanel(
+                radius: 16,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AlhanScreen())),
+                child: Row(children: [
+                  Icon(Icons.headphones, color: c.navGlow, size: 26),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('ألحان بالصوت والنص والحزات', style: context.heading(size: 18)),
+                      Text('٥٠٠+ لحن قبطي وعربي · من copticalhan.com', style: TextStyle(fontSize: 12, color: c.textSoft)),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_left, color: c.text, size: 20),
+                ]),
+              ),
               _label('المكتبة'),
               _grid([
                 for (final (i, b) in d.hymns.books.indexed)
