@@ -8,6 +8,7 @@ import '../../data/net.dart' show normalizeArabic;
 import '../../data/tasbeha.dart';
 import '../glass.dart';
 import 'alhan.dart';
+import 'fasts.dart';
 import '../theme.dart';
 
 /// موعد قادم يظهر في «قادم»: اسمه، وتاريخه، والمكان اللي يفتحه.
@@ -276,6 +277,23 @@ class _HymnsHomeScreenState extends State<HymnsHomeScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('ألحان بالصوت والنص والحزات', style: context.heading(size: 18)),
                       Text('ألحان قبطية وعربية · من copticalhan.com', style: TextStyle(fontSize: 12, color: c.textSoft)),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_left, color: c.text, size: 20),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              GlassPanel(
+                radius: 16,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FastsScreen())),
+                child: Row(children: [
+                  Icon(Icons.auto_stories_outlined, color: c.navGlow, size: 26),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('ألحان الأصوام', style: context.heading(size: 18)),
+                      Text('نص قبطي وعربي وتسجيلات · من tasbeha.org', style: TextStyle(fontSize: 12, color: c.textSoft)),
                     ]),
                   ),
                   Icon(Icons.chevron_left, color: c.text, size: 20),

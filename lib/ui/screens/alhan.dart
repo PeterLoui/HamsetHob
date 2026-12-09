@@ -200,63 +200,6 @@ class _AlhanHymnState extends State<AlhanHymnScreen> {
     );
   }
 
-  bool get _isCurrent => RadioPlayer.instance.nowPlaying?.id == -2 && RadioPlayer.instance.nowPlaying?.title == h.title;
-
-  String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-
-  Widget _player() {
-    final c = context.colors;
-    final pl = RadioPlayer.instance;
-    return ListenableBuilder(
-      listenable: pl,
-      builder: (context, _) {
-        final cur = _isCurrent;
-        final dur = cur ? pl.duration : Duration.zero;
-        final pos = cur ? pl.position : Duration.zero;
-        final max = dur.inMilliseconds.toDouble();
-        return GlassPanel(
-          radius: 18,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-          child: Column(children: [
-            Slider(
-              value: max > 0 ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble() : 0,
-              max: max > 0 ? max : 1,
-              onChanged: cur && max > 0 ? (v) => pl.seekTo(Duration(milliseconds: v.toInt())) : null,
-            ),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(_fmt(pos), style: TextStyle(fontSize: 11, color: c.textFaint)),
-              Text(_fmt(dur), style: TextStyle(fontSize: 11, color: c.textFaint)),
-            ]),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              IconButton(
-                tooltip: 'تكرار',
-                icon: Icon(Icons.repeat, color: pl.repeat ? c.navGlow : c.textFaint),
-                onPressed: () => pl.setRepeat(!pl.repeat),
-              ),
-              IconButton(icon: const Icon(Icons.replay_10), onPressed: cur ? () => pl.seekBy(-10) : null),
-              IconButton.filled(
-                iconSize: 34,
-                icon: pl.loadingId == -2
-                    ? const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : Icon(cur && pl.isPlaying ? Icons.pause : Icons.play_arrow),
-                onPressed: () => cur ? pl.toggle() : _play(),
-              ),
-              IconButton(icon: const Icon(Icons.forward_10), onPressed: cur ? () => pl.seekBy(10) : null),
-              PopupMenuButton<double>(
-                tooltip: 'السرعة',
-                initialValue: pl.speed,
-                onSelected: pl.setSpeed,
-                itemBuilder: (_) => [for (final v in [.5, .75, 1.0, 1.25, 1.5]) PopupMenuItem(value: v, child: Text('${v}x'))],
-                child: Padding(padding: const EdgeInsets.all(10), child: Text('${pl.speed}x', style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
-              ),
-            ]),
-            if (cur && pl.error != null) Text(pl.error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
-          ]),
-        );
-      },
-    );
-  }
-
   Widget _body() {
     final c = context.colors;
     if (_loadingText) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
@@ -289,7 +232,7 @@ class _AlhanHymnState extends State<AlhanHymnScreen> {
         padding: EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 40),
         children: [
           ScreenHeader(h.title, subtitle: widget.category, onBack: () => Navigator.pop(context)),
-          if (h.coptic != null) _player(),
+          if (h.coptic != null) HymnAudioBar(title: h.title, onPlay: _play),
           const SizedBox(height: 14),
           _body(),
           for (final im in h.images)
@@ -317,6 +260,69 @@ class _AlhanHymnState extends State<AlhanHymnScreen> {
           Text('الأداء: حسب ما هو منسوب في copticalhan.com', style: TextStyle(fontSize: 11, color: c.textFaint)),
         ],
       ),
+    );
+  }
+}
+
+/// شريط تشغيل مشترك للألحان (تقدّم، ±١٠ ثانية، تكرار، سرعة).
+class HymnAudioBar extends StatelessWidget {
+  const HymnAudioBar({super.key, required this.title, required this.onPlay});
+  final String title;
+  final VoidCallback onPlay;
+
+  String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final pl = RadioPlayer.instance;
+    return ListenableBuilder(
+      listenable: pl,
+      builder: (context, _) {
+        final cur = pl.nowPlaying?.id == -2 && pl.nowPlaying?.title == title;
+        final dur = cur ? pl.duration : Duration.zero;
+        final pos = cur ? pl.position : Duration.zero;
+        final max = dur.inMilliseconds.toDouble();
+        return GlassPanel(
+          radius: 18,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          child: Column(children: [
+            Slider(
+              value: max > 0 ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble() : 0,
+              max: max > 0 ? max : 1,
+              onChanged: cur && max > 0 ? (v) => pl.seekTo(Duration(milliseconds: v.toInt())) : null,
+            ),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text(_fmt(pos), style: TextStyle(fontSize: 11, color: c.textFaint)),
+              Text(_fmt(dur), style: TextStyle(fontSize: 11, color: c.textFaint)),
+            ]),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              IconButton(
+                tooltip: 'تكرار',
+                icon: Icon(Icons.repeat, color: pl.repeat ? c.navGlow : c.textFaint),
+                onPressed: () => pl.setRepeat(!pl.repeat),
+              ),
+              IconButton(icon: const Icon(Icons.replay_10), onPressed: cur ? () => pl.seekBy(-10) : null),
+              IconButton.filled(
+                iconSize: 34,
+                icon: pl.loadingId == -2
+                    ? const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : Icon(cur && pl.isPlaying ? Icons.pause : Icons.play_arrow),
+                onPressed: () => cur ? pl.toggle() : onPlay(),
+              ),
+              IconButton(icon: const Icon(Icons.forward_10), onPressed: cur ? () => pl.seekBy(10) : null),
+              PopupMenuButton<double>(
+                tooltip: 'السرعة',
+                initialValue: pl.speed,
+                onSelected: pl.setSpeed,
+                itemBuilder: (_) => [for (final v in [.5, .75, 1.0, 1.25, 1.5]) PopupMenuItem(value: v, child: Text('${v}x'))],
+                child: Padding(padding: const EdgeInsets.all(10), child: Text('${pl.speed}x', style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
+              ),
+            ]),
+            if (cur && pl.error != null) Text(pl.error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+          ]),
+        );
+      },
     );
   }
 }
