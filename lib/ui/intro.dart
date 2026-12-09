@@ -24,9 +24,7 @@ const _tabs = [
   NavTab(label: 'الرئيسية', icon: AppIconView(AppIcon.home)),
   NavTab(label: 'الكتاب', icon: AppIconView(AppIcon.bible)),
   NavTab(label: 'القراءات', icon: AppIconView(AppIcon.readings)),
-  NavTab(label: 'النتيجة', icon: AppIconView(AppIcon.calendar)),
   NavTab(label: 'دراسة', icon: AppIconView(AppIcon.study)),
-  NavTab(label: 'المزيد', icon: AppIconView(AppIcon.more)),
 ];
 
 class _IntroScreenState extends State<IntroScreen> {
@@ -91,32 +89,33 @@ class _IntroScreenState extends State<IntroScreen> {
         const SizedBox(height: 6),
       ]);
     }),
-    _Slide(2, 'القراءات والنتيجة', 'قراءات القداس والمزامير كل يوم، وسنكسار اليوم. وفي «النتيجة» التقويم القبطي والأصوام والأعياد.', (ctx) {
+    _Slide(2, 'القراءات', 'قراءات القداس والمزامير كل يوم، وسنكسار اليوم. والتقويم القبطي والأصوام والأعياد من أيقونة التقويم فوق في الرئيسية.', (ctx) {
       return _panel([
         _row(ctx, Icons.auto_stories_outlined, 'قراءات اليوم', 'البولس والكاثوليكون والإبركسيس والإنجيل'),
         _row(ctx, Icons.star_outline_rounded, 'سنكسار اليوم', 'سيرة قديس اليوم'),
         _row(ctx, Icons.calendar_month_outlined, 'التقويم القبطي', 'الأصوام والأعياد'),
       ]);
     }),
-    _Slide(4, 'دراسة الكتاب', 'تفاسير القمص أنطونيوس فكري ومسابقات البابا شنوده، وخريطة للكتاب تتبع عليها رحلات الآباء والرسل خطوة بخطوة.', (ctx) {
+    _Slide(3, 'دراسة الكتاب', 'تفاسير القمص أنطونيوس فكري ومسابقات البابا شنوده، وخريطة للكتاب تتبع عليها رحلات الآباء والرسل خطوة بخطوة.', (ctx) {
       return _panel([
         _row(ctx, Icons.school_outlined, 'تفسير سفر بسفر', 'مقدمة وتفسير كل أصحاح'),
         _row(ctx, Icons.quiz_outlined, 'مسابقات', 'اختبر معلوماتك'),
         _row(ctx, Icons.map_outlined, 'خريطة الكتاب', 'رحلة إبراهيم وبولس'),
       ]);
     }),
-    _Slide(0, 'الصلوات والإذاعة', 'من الرئيسية: الصلوات (الأجبية والقداس)، والتسبحة، وإذاعات قبطية. الصوت بيكمّل والشاشة مقفولة، وتتحكم فيه من الإشعار.', (ctx) {
+    _Slide(0, 'الصلوات والإذاعة', 'من الرئيسية: الصلوات (الأجبية والقداس)، والتسبحة، والألحان، وإذاعات قبطية. الصوت بيكمّل والشاشة مقفولة، وتتحكم فيه من الإشعار.', (ctx) {
       return _panel([
         _row(ctx, Icons.local_fire_department_outlined, 'الصلوات', 'الأجبية والقداس والمزامير'),
         _row(ctx, Icons.music_note_outlined, 'تسبحة', 'ألحان وتسبحة نصف الليل'),
         _row(ctx, Icons.podcasts, 'إذاعات', 'بث مباشر وعظات'),
       ]);
     }),
-    _Slide(5, 'المزيد', 'المفضلة وخطط قراءة الكتاب، وتغيير المظهر والألوان وحجم الخط، والتذكيرات والتنبيه بالتحديثات. تقدر ترجع للجولة دي من هنا في أي وقت.', (ctx) {
+    _Slide(null, 'الإعدادات', 'زرار الترس فوق الشمال في أي شاشة بيفتح الإعدادات: المفضلة وخطط القراءة، والمظهر والألوان وحجم الخط، والتذكيرات. تقدر ترجع للجولة دي من هناك في أي وقت.', (ctx) {
       return _panel([
         _row(ctx, Icons.favorite_border, 'المفضلة'),
         _row(ctx, Icons.event_note_outlined, 'خطط قراءة الكتاب'),
-        _row(ctx, Icons.tune, 'الإعدادات', 'المظهر والتذكيرات'),
+        _row(ctx, Icons.tune, 'المظهر والتذكيرات'),
+        _row(ctx, Icons.settings_outlined, 'الترس: فوق الشمال في كل شاشة'),
       ]);
     }),
   ];

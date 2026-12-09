@@ -169,7 +169,8 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 16),
+      // مسافة في الآخر لزرار الإعدادات العائم (فوق الشمال)
+      padding: const EdgeInsetsDirectional.only(top: 12, bottom: 16, end: 44),
       child: Row(children: [
         if (onBack != null) ...[
           IconButton(

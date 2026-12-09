@@ -37,6 +37,7 @@ import 'screens/memory.dart';
 import 'screens/search.dart';
 import 'bible_map.dart';
 import 'intro.dart';
+import 'theme.dart';
 import 'keep_awake.dart';
 import 'screens/needs.dart';
 import '../data/needs.dart';
@@ -140,6 +141,18 @@ class BibleMapOverlay extends SubScreen {
   const BibleMapOverlay();
 }
 
+class SettingsOverlay extends SubScreen {
+  const SettingsOverlay();
+}
+
+class CalendarOverlay extends SubScreen {
+  const CalendarOverlay();
+}
+
+class HymnsOverlay extends SubScreen {
+  const HymnsOverlay();
+}
+
 class NeedsOverlay extends SubScreen {
   const NeedsOverlay();
 }
@@ -236,9 +249,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     NavTab(label: 'الرئيسية', icon: AppIconView(AppIcon.home)),
     NavTab(label: 'الكتاب', icon: AppIconView(AppIcon.bible)),
     NavTab(label: 'القراءات', icon: AppIconView(AppIcon.readings)),
-    NavTab(label: 'النتيجة', icon: AppIconView(AppIcon.calendar)),
     NavTab(label: 'دراسة', icon: AppIconView(AppIcon.study)),
-    NavTab(label: 'المزيد', icon: AppIconView(AppIcon.more)),
   ];
 
   @override
@@ -371,6 +382,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenStations: () => _open(const StationsOverlay()),
             onOpenBooks: () => _open(const BooksOverlay()),
             onOpenTasbeha: () => _open(const TasbehaOverlay()),
+            onOpenHymns: () => _open(const HymnsOverlay()),
+            onOpenCalendar: () => _open(const CalendarOverlay()),
             onVerseLoaded: _syncWidgets,
             onOpenNativity: () => _open(const NativityOverlay()),
             onOpenLent: () => _open(const LentOverlay()),
@@ -380,23 +393,29 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           ),
         1 => BibleScreen(onOpenChapter: (r) => _open(ChapterOverlay(r))),
         2 => KeepAwake(child: ReadingsScreen(today: _today, onOpenSynaxarium: (d) => _open(SynaxariumOverlay(d)))),
-        3 => CalendarScreen(today: _today),
-        4 => StudyScreen(
+        _ => StudyScreen(
             onOpenBook: (b) => _open(StudyBookOverlay(b)),
             onOpenDoc: (d, i, b) => _open(StudyReaderOverlay(d, i, b)),
             onOpenGuide: (g) => _open(StudyGuideOverlay(g)),
             onOpenQuiz: (t, q) => _open(QuizSessionOverlay(t, q)),
             onOpenMap: () => _open(const BibleMapOverlay()),
           ),
-        _ => MoreScreen(
-            onOpenIntro: () => setState(() => _intro = true),
-            onOpenFavorites: () => _open(const FavoritesOverlay()),
-            onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
-            onSettingsChanged: () {
-              widget.onThemeChanged();
-              _syncWidgets();
-            },
-          ),
+      };
+
+  /// زرار الإعدادات العائم بيظهر في كل مكان إلا في الإعدادات نفسها وشاشات القراءة الكاملة.
+  bool _showGear(SubScreen? top) => switch (top) {
+        SettingsOverlay() ||
+        ChapterOverlay() ||
+        StudyReaderOverlay() ||
+        TasbehaReaderOverlay() ||
+        AgpeyaPrayerOverlay() ||
+        LiturgyPartOverlay() ||
+        BookReaderOverlay() ||
+        QuizSessionOverlay() ||
+        MemoryReviewOverlay() ||
+        BibleMapOverlay() =>
+          false,
+        _ => true,
       };
 
   Widget _overlayBody(SubScreen o) => switch (o) {
@@ -445,6 +464,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         ReadingPlanOverlay(:final plan) =>
           ReadingPlanScreen(plan: plan, onBack: _back, onOpenChapter: (ref) => _open(ChapterOverlay(ref))),
         BibleMapOverlay() => BibleMapScreen(onBack: _back, onVerse: (r) => _open(ChapterOverlay(r)), onOpenCommentary: _openChapterCommentary),
+        SettingsOverlay() => MoreScreen(
+            onBack: _back,
+            onOpenIntro: () => setState(() => _intro = true),
+            onOpenFavorites: () => _open(const FavoritesOverlay()),
+            onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
+            onSettingsChanged: () {
+              widget.onThemeChanged();
+              _syncWidgets();
+            },
+          ),
+        CalendarOverlay() => CalendarScreen(today: _today, onBack: _back),
+        HymnsOverlay() => TasbehaScreen(
+            hymns: true,
+            onBack: _back,
+            onOpenBook: (b) => _open(TasbehaBookOverlay(b)),
+            onRead: (b, d, i) => _open(TasbehaReaderOverlay(b, d, i)),
+          ),
         NeedsOverlay() => NeedsScreen(onBack: _back, onOpen: (n) => _open(NeedOverlay(n))),
         NeedOverlay(:final need) => NeedScreen(
             need: need,
@@ -604,6 +640,29 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
           ),
           const Positioned(left: 0, right: 0, top: 0, child: StatusBarFade()),
+          // الإعدادات من أي شاشة: زرار عائم فوق الشمال (ما عدا شاشات القراءة الكاملة، عشان مايغطيش أدواتها)
+          if (!_intro && _showGear(top))
+            Positioned(
+              left: 10,
+              top: MediaQuery.paddingOf(context).top + 8,
+              child: Semantics(
+                button: true,
+                label: 'الإعدادات',
+                child: GestureDetector(
+                  onTap: () => _open(const SettingsOverlay()),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: context.colors.card.withValues(alpha: .9),
+                      border: Border.all(color: context.colors.hairline),
+                    ),
+                    child: Icon(Icons.settings_outlined, size: 21, color: context.colors.textSoft),
+                  ),
+                ),
+              ),
+            ),
           if (top == null) ...[
             Positioned(
               left: 0,

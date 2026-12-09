@@ -61,8 +61,11 @@ Widget _loading() => const Padding(padding: EdgeInsets.all(40), child: Center(ch
 
 /// تبويب «تسبحة»: اختصار لتسبحة الليلة ولآخر مكان، وتحتهم التسبحة السنوية والكيهكية.
 class TasbehaScreen extends StatefulWidget {
-  const TasbehaScreen({super.key, required this.onBack, required this.onOpenBook, required this.onRead});
+  const TasbehaScreen({super.key, required this.onBack, required this.onOpenBook, required this.onRead, this.hymns = false});
   final VoidCallback onBack;
+
+  /// true = شاشة «ألحان» (مكتبة الألحان الكنسية) بدل التسبحة.
+  final bool hymns;
   final ValueChanged<TasbehaBook> onOpenBook;
   final void Function(TasbehaBook book, TasbehaDay day, int index) onRead;
 
@@ -71,8 +74,9 @@ class TasbehaScreen extends StatefulWidget {
 }
 
 class _TasbehaScreenState extends State<TasbehaScreen> {
-  final _library = TasbehaRepository.instance.load();
-  final _last = TasbehaRepository.instance.last();
+  late final _repo = widget.hymns ? TasbehaRepository.hymns : TasbehaRepository.instance;
+  late final _library = _repo.load();
+  late final _last = _repo.last();
   String _query = '';
   Timer? _debounce;
 
@@ -118,7 +122,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
         return ListView(
           padding: _pagePadding(context),
           children: [
-            ScreenHeader('تسبحة', subtitle: 'تسبحة نصف الليل', onBack: widget.onBack),
+            ScreenHeader(widget.hymns ? 'ألحان' : 'تسبحة', subtitle: widget.hymns ? 'الألحان الكنسية، وبتتضاف باستمرار' : 'تسبحة نصف الليل', onBack: widget.onBack),
             AppSearchBar(
               placeholder: 'ابحث عن لحن أو كلمة',
               onChanged: (q) {
@@ -134,7 +138,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
             else if (_query.length > 1)
               ..._results(lib)
             else ...[
-              Builder(builder: (context) {
+              if (!widget.hymns) Builder(builder: (context) {
                 final (book, day) = lib.tonight(DateTime.now());
                 return GlassPanel(
                   radius: 14,
@@ -170,8 +174,12 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
                 },
               ),
               for (final b in lib.books) ...[
-                _groupLabel(context, b.title),
-                _Row(title: b.title, subtitle: b.subtitle, onTap: () => widget.onOpenBook(b)),
+                if (!widget.hymns) _groupLabel(context, b.title),
+                _Row(
+                  title: b.title,
+                  subtitle: b.days.isEmpty ? '${b.subtitle}\nهتتضاف قريباً' : b.subtitle,
+                  onTap: () => widget.onOpenBook(b),
+                ),
               ],
               const SizedBox(height: 16),
               Text(lib.source, style: TextStyle(fontSize: 11, color: c.textFaint)),
@@ -197,6 +205,11 @@ class TasbehaBookScreen extends StatelessWidget {
       padding: _pagePadding(context),
       children: [
         ScreenHeader(book.title, subtitle: book.subtitle, onBack: onBack),
+        if (book.days.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Text('الألحان دي هتتضاف هنا قريباً', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: context.colors.textSoft)),
+          ),
         for (var i = 0; i < book.days.length; i++)
           _Row(
             title: book.days[i].name,
@@ -279,7 +292,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   @override
   void initState() {
     super.initState();
-    TasbehaRepository.instance.saveLast(_book, _day, _i);
+    TasbehaRepository.forBook(_book).saveLast(_book, _day, _i);
     NativeBridge.keepScreenOn(true);
   }
 
@@ -428,11 +441,11 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
       _pages = PageController(initialPage: index);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-    TasbehaRepository.instance.saveLast(book, day, index);
+    TasbehaRepository.forBook(book).saveLast(book, day, index);
   }
 
   Future<void> _openIndex() async {
-    final lib = await TasbehaRepository.instance.load();
+    final lib = await TasbehaRepository.forBook(_book).load();
     if (!mounted) return;
     await showTasbehaIndex(context, library: lib, book: _book, day: _day, index: _i, onPick: _jump);
   }
@@ -518,7 +531,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
             itemCount: count,
             onPageChanged: (i) {
               setState(() => _i = i);
-              TasbehaRepository.instance.saveLast(_book, _day, i);
+              TasbehaRepository.forBook(_book).saveLast(_book, _day, i);
             },
             itemBuilder: (context, i) {
               final p = _pieces[i];

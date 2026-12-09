@@ -7,8 +7,9 @@ import '../theme.dart';
 
 /// النتيجة: شهر ميلادي أو قبطي مع الأعياد وبدايات الأصوام.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.today});
+  const CalendarScreen({super.key, required this.today, this.onBack});
   final DateTime today;
+  final VoidCallback? onBack;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -74,6 +75,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       children: [
         ScreenHeader(
           'النتيجة',
+          onBack: widget.onBack,
           subtitle: 'الأعياد وبدايات الأصوام',
           trailing: SizedBox(
             width: 150,

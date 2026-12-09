@@ -384,14 +384,15 @@ class _LiturgyPartScreenState extends State<LiturgyPartScreen> {
 /// مربعات الرئيسية: الصلوات، تسبحة، إذاعات، الكتب. بتتمرر يمين وشمال.
 /// المكتبة السمعية للبابا شنودة ليها تبويب لوحده تحتهم (_NowPlayingCard في home.dart).
 class QuickTiles extends StatelessWidget {
-  const QuickTiles({super.key, required this.onPrayers, required this.onTasbeha, required this.onStations, required this.onBooks});
-  final VoidCallback onPrayers, onTasbeha, onStations, onBooks;
+  const QuickTiles({super.key, required this.onPrayers, required this.onTasbeha, required this.onHymns, required this.onStations, required this.onBooks});
+  final VoidCallback onPrayers, onTasbeha, onHymns, onStations, onBooks;
 
   @override
   Widget build(BuildContext context) {
     final tiles = [
       (AppIcon.prayer, 'الصلوات', onPrayers),
       (AppIcon.tasbeha, 'تسبحة', onTasbeha),
+      (Icons.library_music_outlined, 'ألحان', onHymns),
       (AppIcon.antenna, 'إذاعات', onStations),
       (AppIcon.books, 'الكتب', onBooks),
     ];
@@ -412,7 +413,7 @@ class QuickTiles extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               onTap: onTap,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                AppIconView(icon, size: 26, color: c.text),
+                if (icon is AppIcon) AppIconView(icon, size: 26, color: c.text) else Icon(icon as IconData, size: 26, color: c.text),
                 const Spacer(),
                 Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.text)),
               ]),

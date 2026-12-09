@@ -43,6 +43,8 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenLent,
     required this.onOpenMemory,
     required this.onOpenSearch,
+    required this.onOpenCalendar,
+    required this.onOpenHymns,
     required this.onOpenNeeds,
   });
 
@@ -52,7 +54,7 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<Meditation> onOpenMeditation;
   final VoidCallback onOpenPrayers, onOpenStations, onOpenBooks, onOpenTasbeha;
   final ValueChanged<DailyVerse> onVerseLoaded;
-  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds;
+  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar, onOpenHymns;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -198,6 +200,12 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(children: [
           Expanded(child: Text('همسة حب', style: context.heading(size: 20))),
           RoundAction(
+            icon: Icon(Icons.calendar_month_outlined, color: c.textFaint, size: 22),
+            onTap: widget.onOpenCalendar,
+            tooltip: 'النتيجة والتقويم',
+            size: 44,
+          ),
+          RoundAction(
             icon: Icon(Icons.search, color: c.textFaint, size: 24),
             onTap: widget.onOpenSearch,
             tooltip: 'بحث',
@@ -209,6 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'المفضلة',
             size: 44,
           ),
+          const SizedBox(width: 40), // مكان زرار الإعدادات العائم
         ]),
         const SizedBox(height: 12),
         // صورة قديس اليوم أو العيد ورا التاريخ والتذكار: من الشمال، بشفافية ٣٠٪، وبتتلاشى لنص الصفحة
@@ -325,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
             last: true,
           ),
         const SizedBox(height: 16),
-        QuickTiles(onPrayers: widget.onOpenPrayers, onTasbeha: widget.onOpenTasbeha, onStations: widget.onOpenStations, onBooks: widget.onOpenBooks),
+        QuickTiles(onPrayers: widget.onOpenPrayers, onTasbeha: widget.onOpenTasbeha, onHymns: widget.onOpenHymns, onStations: widget.onOpenStations, onBooks: widget.onOpenBooks),
         const SizedBox(height: 16),
         _NowPlayingCard(onOpen: widget.onOpenRadio),
       ],

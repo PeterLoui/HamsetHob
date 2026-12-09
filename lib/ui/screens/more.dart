@@ -23,7 +23,8 @@ import 'home.dart' show VerseActions;
 
 /// المزيد: المفضلة والإعدادات وتحميل الكتاب المقدس.
 class MoreScreen extends StatefulWidget {
-  const MoreScreen({super.key, required this.onOpenFavorites, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro});
+  const MoreScreen({super.key, required this.onOpenFavorites, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro, this.onBack});
+  final VoidCallback? onBack;
   final VoidCallback onOpenIntro;
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenReadingPlans;
@@ -162,7 +163,7 @@ class _MoreScreenState extends State<MoreScreen> {
       builder: (context, _) => ListView(
         padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, 24),
         children: [
-          const ScreenHeader('المزيد'),
+          ScreenHeader('الإعدادات', onBack: widget.onBack),
           _group(null, [
             _item('المفضلة', '${ar(Favorites.instance.items.length)} آية محفوظة', widget.onOpenFavorites),
             _item('خطط قراءة الكتاب', 'اقرأ الكتاب بترتيب وتابع تقدّمك', widget.onOpenReadingPlans),

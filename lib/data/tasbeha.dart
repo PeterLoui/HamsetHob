@@ -50,8 +50,11 @@ class TasbehaDay {
 
 /// التسبحة السنوية أو الكيهكية: أيام، كل يوم بترتيبه.
 class TasbehaBook {
-  const TasbehaBook(this.id, this.title, this.subtitle, this.days);
+  const TasbehaBook(this.id, this.title, this.subtitle, this.days, {this.lib = 'tasbeha'});
   final String id;
+
+  /// أي مكتبة بتنتمي لها: 'tasbeha' أو 'hymns' (الألحان).
+  final String lib;
   final String title;
   final String subtitle;
   final List<TasbehaDay> days;
@@ -152,16 +155,25 @@ class TasbehaPosition {
 /// التسبحة من assets/tasbeha.json، فبتتقري من غير نت.
 /// الترتيب على ترتيب تسبحة نصف الليل، والنص من الإبصلمودية على st-takla.org.
 class TasbehaRepository {
-  TasbehaRepository._();
-  static final instance = TasbehaRepository._();
-  static const _lastKey = 'tasbeha_last';
+  TasbehaRepository._(this.asset, this.lib, this._lastKey);
+  static final instance = TasbehaRepository._('assets/tasbeha.json', 'tasbeha', 'tasbeha_last');
+
+  /// الألحان الكنسية: نفس الشكل بالظبط (assets/hymns.json)، فإضافة لحن جديد بتبقى بإضافته للملف بس.
+  static final hymns = TasbehaRepository._('assets/hymns.json', 'hymns', 'hymns_last');
+
+  /// المكتبة اللي الكتاب ده تابع لها.
+  static TasbehaRepository forBook(TasbehaBook b) => b.lib == 'hymns' ? hymns : instance;
+
+  final String asset;
+  final String lib;
+  final String _lastKey;
 
   Future<TasbehaLibrary>? _library;
 
   Future<TasbehaLibrary> load() => _library ??= _load();
 
-  static Future<TasbehaLibrary> _load() async {
-    final root = jsonDecode(await rootBundle.loadString('assets/tasbeha.json')) as Map<String, dynamic>;
+  Future<TasbehaLibrary> _load() async {
+    final root = jsonDecode(await rootBundle.loadString(asset)) as Map<String, dynamic>;
     final raw = root['pieces'] as Map<String, dynamic>;
     final pieces = <String, TasbehaPiece>{};
     raw.forEach((id, v) {
@@ -182,7 +194,7 @@ class TasbehaRepository {
               for (final s in d['sections'] as List)
                 TasbehaSection(s['title'] as String, [for (final id in s['pieces'] as List) pieces['$id']!]),
             ]),
-        ]),
+        ], lib: lib),
     ]);
   }
 
