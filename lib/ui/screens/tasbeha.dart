@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/coptic.dart' show ar;
+import '../../data/hymn_favorites.dart';
 import '../../data/store.dart';
 import '../../data/tasbeha.dart';
 import '../../native/native_bridge.dart';
@@ -365,6 +366,26 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                   AppSwitch(value: AppSettings.instance.showCoptic, label: 'القبطي المعرّب', onChanged: (_) => change(_toggleCoptic)),
                 ]),
                 const SizedBox(height: 12),
+                FutureBuilder<HymnFavorites>(
+                  future: HymnFavorites.load(),
+                  builder: (context, snap) {
+                    final favs = snap.data;
+                    if (favs == null) return const SizedBox.shrink();
+                    final id = _pieces[_i].id;
+                    final fav = favs.has(_book.lib, id);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppChip(
+                          label: fav ? '⭐ في ألحاني (اضغط للإزالة)' : '☆ أضف لألحاني',
+                          selected: fav,
+                          onTap: () => change(() => favs.toggle(_book.lib, id)),
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: AppChip(label: 'انسخ اللحن الحالي', onTap: () {
