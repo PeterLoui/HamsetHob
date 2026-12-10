@@ -149,10 +149,6 @@ class CalendarOverlay extends SubScreen {
   const CalendarOverlay();
 }
 
-class HymnsOverlay extends SubScreen {
-  const HymnsOverlay();
-}
-
 class NeedsOverlay extends SubScreen {
   const NeedsOverlay();
 }
@@ -382,7 +378,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenStations: () => _open(const StationsOverlay()),
             onOpenBooks: () => _open(const BooksOverlay()),
             onOpenTasbeha: () => _open(const TasbehaOverlay()),
-            onOpenHymns: () => _open(const HymnsOverlay()),
             onOpenCalendar: () => _open(const CalendarOverlay()),
             onVerseLoaded: _syncWidgets,
             onOpenNativity: () => _open(const NativityOverlay()),
@@ -475,12 +470,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             },
           ),
         CalendarOverlay() => CalendarScreen(today: _today, onBack: _back),
-        HymnsOverlay() => TasbehaScreen(
-            hymns: true,
-            onBack: _back,
-            onOpenBook: (b) => _open(TasbehaBookOverlay(b)),
-            onRead: (b, d, i) => _open(TasbehaReaderOverlay(b, d, i)),
-          ),
         NeedsOverlay() => NeedsScreen(onBack: _back, onOpen: (n) => _open(NeedOverlay(n))),
         NeedOverlay(:final need) => NeedScreen(
             need: need,

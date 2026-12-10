@@ -61,11 +61,10 @@ Widget _loading() => const Padding(padding: EdgeInsets.all(40), child: Center(ch
 
 /// تبويب «تسبحة»: اختصار لتسبحة الليلة ولآخر مكان، وتحتهم التسبحة السنوية والكيهكية.
 class TasbehaScreen extends StatefulWidget {
-  const TasbehaScreen({super.key, required this.onBack, required this.onOpenBook, required this.onRead, this.hymns = false});
+  const TasbehaScreen({super.key, required this.onBack, required this.onOpenBook, required this.onRead});
   final VoidCallback onBack;
 
   /// true = شاشة «ألحان» (مكتبة الألحان الكنسية) بدل التسبحة.
-  final bool hymns;
   final ValueChanged<TasbehaBook> onOpenBook;
   final void Function(TasbehaBook book, TasbehaDay day, int index) onRead;
 
@@ -74,7 +73,7 @@ class TasbehaScreen extends StatefulWidget {
 }
 
 class _TasbehaScreenState extends State<TasbehaScreen> {
-  late final _repo = widget.hymns ? TasbehaRepository.hymns : TasbehaRepository.instance;
+  late final _repo = TasbehaRepository.instance;
   late final _library = _repo.load();
   late final _last = _repo.last();
   String _query = '';
@@ -122,7 +121,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
         return ListView(
           padding: _pagePadding(context),
           children: [
-            ScreenHeader(widget.hymns ? 'ألحان' : 'تسبحة', subtitle: widget.hymns ? 'الألحان الكنسية، وبتتضاف باستمرار' : 'تسبحة نصف الليل', onBack: widget.onBack),
+            ScreenHeader('تسبحة', subtitle: 'تسبحة نصف الليل', onBack: widget.onBack),
             AppSearchBar(
               placeholder: 'ابحث عن لحن أو كلمة',
               onChanged: (q) {
@@ -138,7 +137,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
             else if (_query.length > 1)
               ..._results(lib)
             else ...[
-              if (!widget.hymns) Builder(builder: (context) {
+              Builder(builder: (context) {
                 final (book, day) = lib.tonight(DateTime.now());
                 return GlassPanel(
                   radius: 14,
@@ -174,7 +173,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
                 },
               ),
               for (final b in lib.books) ...[
-                if (!widget.hymns) _groupLabel(context, b.title),
+                _groupLabel(context, b.title),
                 _Row(
                   title: b.title,
                   subtitle: b.days.isEmpty ? '${b.subtitle}\nهتتضاف قريباً' : b.subtitle,

@@ -44,7 +44,6 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenMemory,
     required this.onOpenSearch,
     required this.onOpenCalendar,
-    required this.onOpenHymns,
     required this.onOpenNeeds,
   });
 
@@ -54,7 +53,7 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<Meditation> onOpenMeditation;
   final VoidCallback onOpenPrayers, onOpenStations, onOpenBooks, onOpenTasbeha;
   final ValueChanged<DailyVerse> onVerseLoaded;
-  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar, onOpenHymns;
+  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -334,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
             last: true,
           ),
         const SizedBox(height: 16),
-        QuickTiles(onPrayers: widget.onOpenPrayers, onTasbeha: widget.onOpenTasbeha, onHymns: widget.onOpenHymns, onStations: widget.onOpenStations, onBooks: widget.onOpenBooks),
+        QuickTiles(onPrayers: widget.onOpenPrayers, onTasbeha: widget.onOpenTasbeha, onStations: widget.onOpenStations, onBooks: widget.onOpenBooks),
         const SizedBox(height: 16),
         _NowPlayingCard(onOpen: widget.onOpenRadio),
       ],
@@ -352,7 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 kind: lent.easterWeek ? SkyKind.easter : (lent.holyWeek ? SkyKind.passion : SkyKind.lent),
                 tint: lent.easterWeek ? context.colors.navGlow : lentWeekColor(lent.inLent ? lent.week : 0, context.colors.isDark),
               )
-            : SeasonSky(height: MediaQuery.paddingOf(context).top + 330),
+            : SeasonSky(height: MediaQuery.paddingOf(context).top + 330, showStar: coptic.month == 4 && coptic.day == 29),
       ),
       list,
     ]);
@@ -381,7 +380,7 @@ class _SaintBackdrop extends StatelessWidget {
         // الصورة بتمتد لفوق خالص ورا شريط الأزرار، فمافيش حافة أفقية، والنجمة فوق بتفضل على سما نضيفة
         final lift = MediaQuery.paddingOf(context).top + 64;
         return SaintBackdropLayer(
-          lift: lift,
+          lift: url == null ? 0 : lift, // الصليب البديل يفضل جوه كتلة التاريخ، والصورة الحقيقية بس هي اللي بتمتد لفوق
           dimmed: url == null,
           photo: url == null
               ? const _CrossBackdrop()

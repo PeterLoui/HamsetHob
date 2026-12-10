@@ -23,8 +23,11 @@ enum SkyKind { nativity, lent, passion, easter }
 
 /// سماء الموسم ورا الرئيسية: نجوم صغيرة بتلمع ببطء، ونجمة بيت لحم بوهج في الركن اليمين فوق.
 class SeasonSky extends StatefulWidget {
-  const SeasonSky({super.key, required this.height, this.starX = .5, this.starY = 62, this.kind = SkyKind.nativity, this.tint});
+  const SeasonSky({super.key, required this.height, this.starX = .5, this.starY = 62, this.kind = SkyKind.nativity, this.tint, this.showStar = true});
   final double height;
+
+  /// نجمة بيت لحم (والوهج وراها): في موسم الميلاد بتظهر يوم العيد بس.
+  final bool showStar;
   final SkyKind kind;
 
   /// لون الموسم (لو مش محدد: لون الشمعة).
@@ -66,7 +69,7 @@ class _SeasonSkyState extends State<SeasonSky> with SingleTickerProviderStateMix
         width: double.infinity,
         child: AnimatedBuilder(
           animation: _c,
-          builder: (context, _) => CustomPaint(painter: _SkyPainter(_stars, widget.tint ?? c.navGlow, c.isDark, _c.value, widget.starX, widget.starY, widget.kind)),
+          builder: (context, _) => CustomPaint(painter: _SkyPainter(_stars, widget.tint ?? c.navGlow, c.isDark, _c.value, widget.starX, widget.starY, widget.kind, widget.showStar)),
         ),
       ),
     );
@@ -74,8 +77,9 @@ class _SeasonSkyState extends State<SeasonSky> with SingleTickerProviderStateMix
 }
 
 class _SkyPainter extends CustomPainter {
-  _SkyPainter(this.stars, this.color, this.dark, this.t, this.starX, this.starY, this.kind);
+  _SkyPainter(this.stars, this.color, this.dark, this.t, this.starX, this.starY, this.kind, this.showStar);
   final double starX, starY;
+  final bool showStar;
   final SkyKind kind;
   final List<(double, double, double, double)> stars;
   final Color color;
@@ -86,7 +90,7 @@ class _SkyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // وهج دافي من ورا النجمة
     final star = Offset(size.width * starX, starY);
-    canvas.drawCircle(
+    if (showStar || kind == SkyKind.lent || kind == SkyKind.passion) canvas.drawCircle(
       star,
       size.width * .6,
       Paint()
@@ -113,6 +117,7 @@ class _SkyPainter extends CustomPainter {
         Paint()..color = (dark ? const Color(0xFFF5E3B0) : color).withValues(alpha: (dark ? .2 : .14) + .5 * tw * (dark ? 1 : .6)),
       );
     }
+    if (!showStar) return;
     final glow = 1 + .08 * math.sin(t * math.pi * 2);
     final big = kind == SkyKind.easter ? 1.5 : 1.0;
     canvas.drawPath(starPath(star, 19 * glow * big, 5 * big), Paint()..color = color.withValues(alpha: .95));
@@ -120,7 +125,7 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkyPainter old) => old.t != t || old.color != color || old.dark != dark || old.kind != kind;
+  bool shouldRepaint(_SkyPainter old) => old.t != t || old.color != color || old.dark != dark || old.kind != kind || old.showStar != showStar;
 }
 
 /// كارت الصوم في الرئيسية: حلقة بتتملي بأيام الصوم، وفي العيد نجمة وتهنئة.

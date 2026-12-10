@@ -158,11 +158,8 @@ class TasbehaRepository {
   TasbehaRepository._(this.asset, this.lib, this._lastKey);
   static final instance = TasbehaRepository._('assets/tasbeha.json', 'tasbeha', 'tasbeha_last');
 
-  /// الألحان الكنسية: نفس الشكل بالظبط (assets/hymns.json)، فإضافة لحن جديد بتبقى بإضافته للملف بس.
-  static final hymns = TasbehaRepository._('assets/hymns.json', 'hymns', 'hymns_last');
-
   /// المكتبة اللي الكتاب ده تابع لها.
-  static TasbehaRepository forBook(TasbehaBook b) => b.lib == 'hymns' ? hymns : instance;
+  static TasbehaRepository forBook(TasbehaBook b) => instance;
 
   final String asset;
   final String lib;
