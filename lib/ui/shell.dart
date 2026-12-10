@@ -25,7 +25,9 @@ import 'screens/prayers.dart';
 import 'screens/stations.dart';
 import 'pinch_zoom.dart';
 import 'update_dialog.dart';
+import 'screens/journal.dart';
 import 'screens/more.dart';
+import 'screens/year_summary.dart';
 import 'screens/radio.dart';
 import 'screens/reading_plans.dart';
 import 'screens/readings.dart';
@@ -147,6 +149,14 @@ class SettingsOverlay extends SubScreen {
 
 class CalendarOverlay extends SubScreen {
   const CalendarOverlay();
+}
+
+class JournalOverlay extends SubScreen {
+  const JournalOverlay();
+}
+
+class YearSummaryOverlay extends SubScreen {
+  const YearSummaryOverlay();
 }
 
 class NeedsOverlay extends SubScreen {
@@ -379,6 +389,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenBooks: () => _open(const BooksOverlay()),
             onOpenTasbeha: () => _open(const TasbehaOverlay()),
             onOpenCalendar: () => _open(const CalendarOverlay()),
+            onOpenJournal: () => _open(const JournalOverlay()),
             onVerseLoaded: _syncWidgets,
             onOpenNativity: () => _open(const NativityOverlay()),
             onOpenLent: () => _open(const LentOverlay()),
@@ -463,6 +474,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onBack: _back,
             onOpenIntro: () => setState(() => _intro = true),
             onOpenFavorites: () => _open(const FavoritesOverlay()),
+            onOpenJournal: () => _open(const JournalOverlay()),
+            onOpenSummary: () => _open(const YearSummaryOverlay()),
             onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
             onSettingsChanged: () {
               widget.onThemeChanged();
@@ -470,6 +483,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             },
           ),
         CalendarOverlay() => CalendarScreen(today: _today, onBack: _back),
+        JournalOverlay() => JournalScreen(onBack: _back, onOpenRef: (r) => _open(ChapterOverlay(r))),
+        YearSummaryOverlay() => YearSummaryScreen(onBack: _back),
         NeedsOverlay() => NeedsScreen(onBack: _back, onOpen: (n) => _open(NeedOverlay(n))),
         NeedOverlay(:final need) => NeedScreen(
             need: need,

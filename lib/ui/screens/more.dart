@@ -9,6 +9,7 @@ import '../../audio/radio_player.dart';
 import '../../core/coptic.dart';
 import '../../data/bible.dart';
 import '../../data/image_search.dart';
+import '../../data/journal.dart';
 import '../../data/reminders.dart';
 import '../../data/store.dart';
 import '../../data/updater.dart';
@@ -23,10 +24,10 @@ import 'home.dart' show VerseActions;
 
 /// المزيد: المفضلة والإعدادات وتحميل الكتاب المقدس.
 class MoreScreen extends StatefulWidget {
-  const MoreScreen({super.key, required this.onOpenFavorites, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro, this.onBack});
+  const MoreScreen({super.key, required this.onOpenFavorites, required this.onOpenJournal, required this.onOpenSummary, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro, this.onBack});
   final VoidCallback? onBack;
   final VoidCallback onOpenIntro;
-  final VoidCallback onOpenFavorites;
+  final VoidCallback onOpenFavorites, onOpenJournal, onOpenSummary;
   final VoidCallback onOpenReadingPlans;
   final VoidCallback onSettingsChanged;
 
@@ -166,6 +167,8 @@ class _MoreScreenState extends State<MoreScreen> {
           ScreenHeader('الإعدادات', onBack: widget.onBack),
           _group(null, [
             _item('المفضلة', '${ar(Favorites.instance.items.length)} آية محفوظة', widget.onOpenFavorites),
+            _item('يومياتي', '${ar(Journal.instance.items.length)} تأمل · على جهازك بس', widget.onOpenJournal),
+            _item('سنتك مع الكتاب', 'ملخص قراءتك ويومياتك', widget.onOpenSummary),
             _item('خطط قراءة الكتاب', 'اقرأ الكتاب بترتيب وتابع تقدّمك', widget.onOpenReadingPlans),
             _item('جولة تعريفية', 'اعرف إزاي تستخدم التطبيق', widget.onOpenIntro),
           ]),
@@ -233,6 +236,29 @@ class _MoreScreenState extends State<MoreScreen> {
             child: Text('الضغط على الإشعار بيفتح الصلاة. التذكير ممكن يتأخر دقايق قليلة لتوفير البطارية.',
                 style: TextStyle(fontSize: 11, height: 1.5, color: c.textFaint)),
           ),
+          _label('آية اليوم'),
+          _toggle('تذكير يومي بآية اليوم', 'إشعار بيفتح رسالة اليوم', settings.verseReminder, (v) {
+            settings.verseReminder = v;
+            Reminders.sync();
+          }),
+          if (settings.verseReminder)
+            _group(null, [
+              _item(
+                'وقت التذكير',
+                settings.verseAt < 0 ? 'تلقائي: ${_fmt(UsageLog.instance.suggested())} (حسب وقت فتحك للتطبيق)' : _fmt(settings.verseAt),
+                () async {
+                  final m = await _pickMinutes(settings.verseAt < 0 ? UsageLog.instance.suggested() : settings.verseAt);
+                  if (m == null) return;
+                  settings.verseAt = m;
+                  Reminders.sync();
+                },
+              ),
+              if (settings.verseAt >= 0)
+                _item('رجّع الوقت التلقائي', 'يتظبط على وقت فتحك للتطبيق', () {
+                  settings.verseAt = -1;
+                  Reminders.sync();
+                }),
+            ]),
           _label('الأعياد والأصوام'),
           _toggle('تنبيه قبلها بيوم', 'إشعار مساء اليوم السابق للأعياد وبدايات الأصوام', settings.feastReminders, (v) {
             settings.feastReminders = v;

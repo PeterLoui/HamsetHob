@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/coptic.dart';
 import '../../data/bible.dart';
+import '../../data/journal.dart';
 import '../../data/store.dart';
 import '../../data/study.dart';
 import '../glass.dart';
@@ -299,6 +300,9 @@ class _ChapterScreenState extends State<ChapterScreen> {
       final v = await (widget.loadVerses ?? BibleRepository.instance.chapter)(_book, _chapter);
       if (!mounted) return;
       setState(() => _verses = v);
+      try {
+        ReadingLog.instance.record(_book, _chapter);
+      } catch (_) {/* السجل مش محمّل (اختبارات) */}
       // آخر موضع قراءة، عشان «كمّل القراءة» في شاشة الكتاب
       BibleMarks.instance.saveLast(_book, _chapter, _highlight > 0 ? _highlight : 1);
       if (_highlight > 1) {

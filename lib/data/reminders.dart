@@ -1,5 +1,6 @@
 import '../core/synaxarium.dart';
 import '../native/native_bridge.dart';
+import 'journal.dart';
 import 'store.dart';
 
 /// ساعة من الأجبية ليها تذكير: [prayerId] هو رقم الصلاة في assets/agpeya.json (بيفتحها الإشعار).
@@ -47,6 +48,10 @@ class Reminders {
         'minutes': s.hourAt(h.id, h.defaultMinutes),
         'prayer': h.prayerId,
       });
+    }
+    if (s.verseReminder) {
+      final at = s.verseAt >= 0 ? s.verseAt : UsageLog.instance.suggested();
+      out.add({'id': 90, 'title': 'آيتك النهارده', 'body': 'اضغط تقرأ رسالة اليوم', 'minutes': at});
     }
     if (s.feastReminders) {
       final at = s.feastAt;

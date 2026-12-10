@@ -19,20 +19,23 @@ class VerseImage {
     }
   }
 
-  static Future<void> share(BuildContext context, VerseRef ref, String text) async {
+  static Future<void> share(BuildContext context, VerseRef ref, String text) => shareQuote(context, text, ref.label);
+
+  /// بطاقة صورة لأي اقتباس (آية، قول أب…): [label] بيظهر تحت النص (المرجع أو اسم القائل).
+  static Future<void> shareQuote(BuildContext context, String text, String label) async {
     final colors = context.colors;
     await GoogleFonts.pendingFonts([GoogleFonts.amiri()]);
-    final png = await _render(ref, text, colors);
+    final png = await _render(label, text, colors);
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/verse.png');
     await file.writeAsBytes(png);
     await SharePlus.instance.share(ShareParams(
       files: [XFile(file.path, mimeType: 'image/png')],
-      text: '«$text»\n${ref.label}\n— همسة حب',
+      text: '«$text»\n$label\n— همسة حب',
     ));
   }
 
-  static Future<Uint8List> _render(VerseRef ref, String text, AppColors c) async {
+  static Future<Uint8List> _render(String label, String text, AppColors c) async {
     const w = 1080.0, h = 1350.0;
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec, const Rect.fromLTWH(0, 0, w, h));
@@ -63,7 +66,7 @@ class VerseImage {
     body.paint(canvas, Offset(card.left + 60, card.top + (card.height - body.height) / 2 - 40));
 
     final refText = TextPainter(
-      text: TextSpan(text: ref.label, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w500, color: c.accent)),
+      text: TextSpan(text: label, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w500, color: c.accent)),
       textDirection: TextDirection.rtl,
     )..layout();
     refText.paint(canvas, Offset((w - refText.width) / 2, card.bottom - 130));

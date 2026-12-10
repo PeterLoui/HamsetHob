@@ -87,6 +87,13 @@ class AppSettings extends ChangeNotifier {
   int get feastAt => _prefs.getInt('rem_feast_at') ?? 20 * 60;
   set feastAt(int v) => _set(() => _prefs.setInt('rem_feast_at', v));
 
+  /// تذكير آية اليوم: وقته -١ يعني تلقائي (بيتظبط على وقت فتحك للتطبيق).
+  bool get verseReminder => _prefs.getBool('rem_verse') ?? false;
+  set verseReminder(bool v) => _set(() => _prefs.setBool('rem_verse', v));
+
+  int get verseAt => _prefs.getInt('rem_verse_at') ?? -1;
+  set verseAt(int v) => _set(() => _prefs.setInt('rem_verse_at', v));
+
   void _set(Future<bool> Function() write) {
     write();
     notifyListeners();

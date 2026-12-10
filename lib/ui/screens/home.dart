@@ -21,6 +21,8 @@ import '../fluid_light.dart';
 import '../glass.dart';
 import '../icons.dart';
 import '../theme.dart';
+import '../../data/journal.dart';
+import 'journal.dart' show showJournalEditor;
 import 'meditation.dart';
 import 'prayers.dart' show QuickTiles;
 
@@ -44,6 +46,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenMemory,
     required this.onOpenSearch,
     required this.onOpenCalendar,
+    required this.onOpenJournal,
     required this.onOpenNeeds,
   });
 
@@ -53,7 +56,7 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<Meditation> onOpenMeditation;
   final VoidCallback onOpenPrayers, onOpenStations, onOpenBooks, onOpenTasbeha;
   final ValueChanged<DailyVerse> onVerseLoaded;
-  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar;
+  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar, onOpenJournal;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -305,6 +308,17 @@ class _HomeScreenState extends State<HomeScreen> {
           _SayingCard(saying: _saying!, onNext: () => _loadSaying(next: true)),
         ],
         const SizedBox(height: 14),
+        Builder(builder: (context) {
+          // كمّل من حيث وقفت: آخر إصحاح فتحته في الكتاب المقدس
+          final last = BibleMarks.instance.lastRead;
+          if (last == null) return const SizedBox.shrink();
+          return _PageRow(
+            icon: AppIcon.bible,
+            title: 'كمّل قراءتك',
+            subtitle: '${last.bookName} ${ar(last.chapter)}',
+            onTap: () => widget.onOpenChapter(VerseRef(last.book, last.chapter, 0)),
+          );
+        }),
         _PageRow(icon: AppIcon.prayer, title: 'أنا محتاج…', subtitle: 'قلقان؟ حزين؟ شاكر؟ اختار حالتك وهنطلّعلك كلمة وصلاة', onTap: widget.onOpenNeeds),
         ListenableBuilder(
           listenable: MemoryStore.instance ?? ChangeNotifier(),
@@ -317,6 +331,18 @@ class _HomeScreenState extends State<HomeScreen> {
               title: 'حفظ الآيات',
               subtitle: total == 0 ? 'ابدأ بآية الأسبوع' : (due > 0 ? '${ar(due)} للمراجعة النهارده' : '${ar(total)} آية محفوظة'),
               onTap: widget.onOpenMemory,
+            );
+          },
+        ),
+        ListenableBuilder(
+          listenable: Journal.instance,
+          builder: (context, _) {
+            final n = Journal.instance.items.length;
+            return _PageRow(
+              icon: AppIcon.study,
+              title: 'يومياتي',
+              subtitle: n == 0 ? 'اكتب تأملك في آية اليوم' : '${ar(n)} تأمل مكتوب',
+              onTap: widget.onOpenJournal,
               last: true,
             );
           },
@@ -669,6 +695,12 @@ class VerseActions extends StatelessWidget {
             ),
           const SizedBox(width: 8),
           RoundAction(
+            icon: Icon(Icons.edit_outlined, color: c.textFaint, size: 18),
+            onTap: () => showJournalEditor(context, ref: ref, verse: text),
+            tooltip: 'اكتب تأمل',
+          ),
+          const SizedBox(width: 8),
+          RoundAction(
             icon: Icon(Icons.ios_share, color: c.textFaint, size: 18),
             onTap: () => VerseImage.share(context, ref, text),
             tooltip: 'مشاركة كصورة',
@@ -730,6 +762,7 @@ class _SayingCard extends StatelessWidget {
         Text('«${saying.text}»', style: context.scripture(size: 18)),
         Row(children: [
           Expanded(child: Text(saying.father, style: TextStyle(fontSize: 13, color: c.accent))),
+          RoundAction(icon: Icon(Icons.ios_share, color: c.textFaint, size: 18), onTap: () => VerseImage.shareQuote(context, saying.text, saying.father), tooltip: 'مشاركة كصورة'),
           RoundAction(icon: Icon(Icons.refresh, color: c.textFaint, size: 20), onTap: onNext, tooltip: 'قول آخر'),
         ]),
       ]),
