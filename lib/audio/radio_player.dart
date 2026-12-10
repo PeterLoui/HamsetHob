@@ -468,48 +468,6 @@ class RadioPlayer extends ChangeNotifier {
   bool get isBuffering =>
       _player.processingState == ProcessingState.loading || _player.processingState == ProcessingState.buffering;
 
-  double speed = 1;
-  bool repeat = false;
-
-  void setSpeed(double v) {
-    speed = v;
-    _player.setSpeed(v);
-    notifyListeners();
-  }
-
-  void setRepeat(bool on) {
-    repeat = on;
-    _player.setLoopMode(on ? LoopMode.one : LoopMode.off);
-    notifyListeners();
-  }
-
-  /// تشغيل لحن من رابط مباشر (مكتبة الألحان): بيشتغل في الخلفية وبإشعار التحكم، ومن غير تحميل.
-  Future<void> playUrl({required String id, required String title, required String artist, required String url}) async {
-    _pendingSermon = null;
-    _pendingStation = null;
-    live = false;
-    streamTitle = null;
-    stationId = null;
-    radioOn = false;
-    loadingId = -2;
-    error = null;
-    notifyListeners();
-    _attempts = 0;
-    try {
-      await _load(AudioSource.uri(Uri.parse(url), tag: MediaItem(id: 'alhan_$id', title: title, artist: artist, album: 'ألحان قبطية')));
-      nowPlaying = NowPlaying(-2, title, 'ألحان');
-      _sermon = null;
-      _station = null;
-      await _player.setSpeed(speed);
-      await _player.setLoopMode(repeat ? LoopMode.one : LoopMode.off);
-    } catch (_) {
-      _intent = false;
-      error = 'تعذّر تشغيل اللحن، تأكد من الاتصال بالإنترنت';
-    }
-    loadingId = null;
-    notifyListeners();
-  }
-
   /// تشغيل محطة إذاعة مسيحية بث مباشر.
   Future<void> playStation(Station st) async {
     SharedPreferences.getInstance().then((p) => p.setString('last_station', st.id));

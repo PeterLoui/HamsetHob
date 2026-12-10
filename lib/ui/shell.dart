@@ -39,7 +39,6 @@ import 'bible_map.dart';
 import 'intro.dart';
 import 'theme.dart';
 import 'keep_awake.dart';
-import 'screens/hymns.dart';
 import 'screens/needs.dart';
 import '../data/needs.dart';
 import '../data/memory.dart';
@@ -476,7 +475,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             },
           ),
         CalendarOverlay() => CalendarScreen(today: _today, onBack: _back),
-        HymnsOverlay() => HymnsHomeScreen(
+        HymnsOverlay() => TasbehaScreen(
+            hymns: true,
             onBack: _back,
             onOpenBook: (b) => _open(TasbehaBookOverlay(b)),
             onRead: (b, d, i) => _open(TasbehaReaderOverlay(b, d, i)),

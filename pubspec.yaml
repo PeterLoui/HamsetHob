@@ -36,8 +36,6 @@ flutter:
     - assets/coptic_cross.png
     - assets/tasbeha.json
     - assets/hymns.json
-    - assets/alhan_index.json
-    - assets/fasts_index.json
     - assets/liturgies.json
     - assets/study_fekry.json
     - assets/study_quiz.json

@@ -8,30 +8,17 @@ import 'net.dart' show normalizeArabic;
 
 /// سطر من التسبحة: النص العربي، والقبطي مكتوب بحروف عربية لو موجود. أو ملاحظة طقسية (rubric).
 class TasbehaLine {
-  const TasbehaLine({required this.arabic, this.coptic, this.rubric = false, this.script, this.at});
+  const TasbehaLine({required this.arabic, this.coptic, this.rubric = false});
   final String arabic;
   final String? coptic;
   final bool rubric;
-
-  /// القبطي بالحروف القبطية (لو اتضاف في الملف). حقل `k`.
-  final String? script;
-
-  /// ثانية بداية السطر في تسجيل اللحن (لو فيه تسجيل). حقل `t`.
-  final double? at;
 }
 
 class TasbehaPiece {
-  const TasbehaPiece(this.id, this.title, this.lines, {this.audio, this.audioCredit});
+  const TasbehaPiece(this.id, this.title, this.lines);
   final String id;
   final String title;
   final List<TasbehaLine> lines;
-
-  /// رابط تسجيل اللحن (حقل `au`) واسم صاحبه/مصدره (حقل `cr`). الاتنين اختياريين.
-  final String? audio;
-  final String? audioCredit;
-
-  bool get hasAudio => audio != null && audio!.isNotEmpty;
-  bool get hasScript => lines.any((l) => l.script != null);
 }
 
 class TasbehaSection {
@@ -196,8 +183,8 @@ class TasbehaRepository {
           if ((b as Map).containsKey('r'))
             TasbehaLine(arabic: b['r'] as String, rubric: true)
           else
-            TasbehaLine(arabic: b['a'] as String, coptic: b['c'] as String?, script: b['k'] as String?, at: (b['t'] as num?)?.toDouble()),
-      ], audio: m['au'] as String?, audioCredit: m['cr'] as String?);
+            TasbehaLine(arabic: b['a'] as String, coptic: b['c'] as String?),
+      ]);
     });
     return TasbehaLibrary(root['source'] as String, [
       for (final bk in root['books'] as List)
