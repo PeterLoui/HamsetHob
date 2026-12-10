@@ -378,55 +378,72 @@ class _SaintBackdrop extends StatelessWidget {
         final url = snap.data;
         // لو التذكار مالوش صورة متراجعة (أو الصورة مافتحتش) بيظهر الصليب القبطي مكانها
         if (snap.connectionState != ConnectionState.done) return child;
-        return LayoutBuilder(builder: (context, box) {
-          // الصورة بتغطي من حافة الشاشة لحد ٦٢٪ من عرضها، والقص بيتوسّط على وش القديس (SaintImages.framing)
-          final w = (box.maxWidth + 24) * .62;
-          return Stack(clipBehavior: Clip.none, children: [
-          Positioned(
-            top: -12,
-            bottom: -8,
-            left: -24, // لحد حافة الشاشة (هامش الصفحة ٢٤)
-            width: w,
-            child: IgnorePointer(
-              child: LayoutBuilder(
-                builder: (context, img) => ShaderMask(
-                  // من الشمال، وبتتلاشى لحد نص الصفحة يمين
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [Colors.black, Colors.black, Colors.transparent],
-                    stops: [0, .4, 1],
-                  ).createShader(r),
-                  blendMode: BlendMode.dstIn,
-                  child: ShaderMask(
-                    // ومن فوق وتحت عشان مايبقاش فيه خط
-                    shaderCallback: (r) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-                      stops: [0, .08, .78, 1],
-                    ).createShader(r),
-                    blendMode: BlendMode.dstIn,
-                    child: Opacity(
-                      opacity: url == null ? .28 : .3,
-                      child: url == null
-                          ? const _CrossBackdrop()
-                          : SaintPhoto(
-                              url: url,
-                              alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
-                              fallback: const _CrossBackdrop(),
-                            ),
-                    ),
+        // الصورة بتمتد لفوق خالص ورا شريط الأزرار، فمافيش حافة أفقية، والنجمة فوق بتفضل على سما نضيفة
+        final lift = MediaQuery.paddingOf(context).top + 64;
+        return SaintBackdropLayer(
+          lift: lift,
+          dimmed: url == null,
+          photo: url == null
+              ? const _CrossBackdrop()
+              : LayoutBuilder(
+                  builder: (context, img) => SaintPhoto(
+                    url: url,
+                    alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
+                    fallback: const _CrossBackdrop(),
                   ),
                 ),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// طبقة الصورة: من شمال الشاشة لحد ٦٢٪ من العرض، وبتمتد [lift] لفوق (لحد أعلى الشاشة)،
+/// وبتتلاشى من فوق ومن تحت ومن اليمين. للمعاينة والاختبار منفصلة عن تحميل الصورة.
+class SaintBackdropLayer extends StatelessWidget {
+  const SaintBackdropLayer({super.key, required this.photo, required this.child, this.lift = 0, this.dimmed = false});
+  final Widget photo, child;
+  final double lift;
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = (box.maxWidth + 24) * .62;
+      return Stack(clipBehavior: Clip.none, children: [
+        Positioned(
+          top: -lift - 12,
+          bottom: -8,
+          left: -24, // لحد حافة الشاشة (هامش الصفحة ٢٤)
+          width: w,
+          child: IgnorePointer(
+            child: ShaderMask(
+              // من الشمال، وبتتلاشى لحد نص الصفحة يمين
+              shaderCallback: (r) => const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Colors.black, Colors.black, Colors.transparent],
+                stops: [0, .4, 1],
+              ).createShader(r),
+              blendMode: BlendMode.dstIn,
+              child: ShaderMask(
+                // من فوق بتبدأ من سما نضيفة (مكان النجمة) وتظهر تدريجياً، ومن تحت بتتلاشى
+                shaderCallback: (r) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+                  stops: [0, .12, .5, .8, 1],
+                ).createShader(r),
+                blendMode: BlendMode.dstIn,
+                child: Opacity(opacity: dimmed ? .28 : .3, child: photo),
               ),
             ),
           ),
-          child,
-        ]);
-        });
-      },
-    );
+        ),
+        child,
+      ]);
+    });
   }
 }
 
