@@ -199,27 +199,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final list = ListView(
       padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 8, 24, 24),
       children: [
+        // أزرار الرأس دايرية بنفس شكل زرار الإعدادات (اللي عايم على الشمال)
         Row(children: [
-          Expanded(child: Text('همسة حب', style: context.heading(size: 20))),
-          RoundAction(
-            icon: Icon(Icons.calendar_month_outlined, color: c.textFaint, size: 22),
-            onTap: widget.onOpenCalendar,
-            tooltip: 'النتيجة والتقويم',
-            size: 44,
-          ),
-          RoundAction(
-            icon: Icon(Icons.search, color: c.textFaint, size: 24),
-            onTap: widget.onOpenSearch,
-            tooltip: 'بحث',
-            size: 44,
-          ),
-          RoundAction(
-            icon: Icon(Icons.favorite_border, color: c.textFaint, size: 22),
-            onTap: widget.onOpenFavorites,
-            tooltip: 'المفضلة',
-            size: 44,
-          ),
-          const SizedBox(width: 40), // مكان زرار الإعدادات العائم
+          _TopButton(icon: Icons.calendar_month_outlined, tooltip: 'النتيجة والتقويم', onTap: widget.onOpenCalendar),
+          const SizedBox(width: 8),
+          _TopButton(icon: Icons.search, tooltip: 'بحث', onTap: widget.onOpenSearch),
+          const SizedBox(width: 8),
+          _TopButton(icon: Icons.favorite_border, tooltip: 'المفضلة', onTap: widget.onOpenFavorites),
         ]),
         const SizedBox(height: 12),
         // صورة قديس اليوم أو العيد ورا التاريخ والتذكار: من الشمال، بشفافية ٣٠٪، وبتتلاشى لنص الصفحة
@@ -228,7 +214,11 @@ class _HomeScreenState extends State<HomeScreen> {
           name: com.title,
           date: today,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('${weekdayName(today)} ${ar(today.day)} ${gregorianMonths[today.month - 1]}', style: context.heading(size: 28)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text('${weekdayName(today)} ${ar(today.day)} ${gregorianMonths[today.month - 1]}', style: context.heading(size: 28)),
+              ),
               const SizedBox(height: 2),
               Text('${ar(coptic.day)} ${coptic.monthName} ${ar(coptic.year)} للشهداء',
                   style: TextStyle(fontSize: 15, color: c.accent, fontFeatures: const [FontFeature.tabularFigures()])),
@@ -384,6 +374,32 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// زرار دايري في رأس الرئيسية: نفس مقاس وشكل زرار الإعدادات العائم.
+class _TopButton extends StatelessWidget {
+  const _TopButton({required this.icon, required this.tooltip, required this.onTap});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.card.withValues(alpha: .9), border: Border.all(color: c.hairline)),
+          child: Icon(icon, size: 21, color: c.textSoft),
+        ),
+      ),
+    );
+  }
+}
+
 /// صورة التذكار ورا رأس الصفحة: بتبدأ من شمال الشاشة بشفافية ٣٠٪ وبتتلاشى تدريجياً لحد نص الصفحة يمين،
 /// ومن تحت كمان، فمافيش حافة واضحة. الصور من جدول متراجع (SaintImages)، ولو مافيش صورة الرأس بيفضل زي ما هو.
 class _SaintBackdrop extends StatelessWidget {
@@ -403,24 +419,53 @@ class _SaintBackdrop extends StatelessWidget {
         final url = snap.data;
         // لو التذكار مالوش صورة متراجعة (أو الصورة مافتحتش) بيظهر الصليب القبطي مكانها
         if (snap.connectionState != ConnectionState.done) return child;
-        // الصورة بتمتد لفوق خالص ورا شريط الأزرار، فمافيش حافة أفقية، والنجمة فوق بتفضل على سما نضيفة
-        final lift = MediaQuery.paddingOf(context).top + 64;
-        return SaintBackdropLayer(
-          lift: url == null ? 0 : lift, // الصليب البديل يفضل جوه كتلة التاريخ، والصورة الحقيقية بس هي اللي بتمتد لفوق
-          dimmed: url == null,
-          photo: url == null
-              ? const _CrossBackdrop()
-              : LayoutBuilder(
-                  builder: (context, img) => SaintPhoto(
-                    url: url,
-                    alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
-                    fallback: const _CrossBackdrop(),
-                  ),
-                ),
+        // مافيش صورة: الصليب القبطي ورا التاريخ. فيه صورة: بورتريه في إطار واضح جنب التاريخ (جوه حدوده)
+        if (url == null) return SaintBackdropLayer(dimmed: true, photo: const _CrossBackdrop(), child: child);
+        return SaintPortrait(
+          photo: LayoutBuilder(
+            builder: (context, img) => SaintPhoto(
+              url: url,
+              alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
+              fallback: const _CrossBackdrop(),
+            ),
+          ),
           child: child,
         );
       },
     );
+  }
+}
+
+/// صورة التذكار كبورتريه جوه إطار بحواف مدوّرة جنب التاريخ والتذكار: الوش ظاهر كامل من غير ما تتخطى حدودها،
+/// وتحت بتتلاشى بلطف في الخلفية.
+class SaintPortrait extends StatelessWidget {
+  const SaintPortrait({super.key, required this.photo, required this.child});
+  final Widget photo, child;
+
+  static const width = 112.0, height = 148.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: child),
+      const SizedBox(width: 14),
+      Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: c.hairline),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .35 : .12), blurRadius: 14, offset: const Offset(0, 6))],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ShaderMask(
+          shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black, Colors.black, Colors.transparent], stops: [0, .84, 1]).createShader(r),
+          blendMode: BlendMode.dstIn,
+          child: photo,
+        ),
+      ),
+    ]);
   }
 }
 

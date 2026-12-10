@@ -26,6 +26,7 @@ import 'screens/stations.dart';
 import 'pinch_zoom.dart';
 import 'update_dialog.dart';
 import 'screens/journal.dart';
+import 'splash.dart';
 import 'screens/more.dart';
 import 'screens/year_summary.dart';
 import 'screens/radio.dart';
@@ -245,6 +246,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
   bool _intro = !AppSettings.instance.introSeen;
+  bool _splash = true;
   DateTime? _lastBack;
   final _overlays = <SubScreen>[];
   DateTime _today = DateTime.now();
@@ -575,7 +577,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_intro) {
+        if (_splash) {
+          setState(() => _splash = false);
+        } else if (_intro) {
           setState(() => _intro = false);
           AppSettings.instance.introSeen = true;
         } else if (_overlays.isNotEmpty) {
@@ -692,6 +696,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 setState(() => _intro = false);
               }),
             ),
+          if (_splash) Positioned.fill(child: StartupSplash(onDone: () => setState(() => _splash = false))),
         ]),
       ),
     );
