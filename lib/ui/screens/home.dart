@@ -419,53 +419,22 @@ class _SaintBackdrop extends StatelessWidget {
         final url = snap.data;
         // لو التذكار مالوش صورة متراجعة (أو الصورة مافتحتش) بيظهر الصليب القبطي مكانها
         if (snap.connectionState != ConnectionState.done) return child;
-        // مافيش صورة: الصليب القبطي ورا التاريخ. فيه صورة: بورتريه في إطار واضح جنب التاريخ (جوه حدوده)
-        if (url == null) return SaintBackdropLayer(dimmed: true, photo: const _CrossBackdrop(), child: child);
-        return SaintPortrait(
-          photo: LayoutBuilder(
-            builder: (context, img) => SaintPhoto(
-              url: url,
-              alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
-              fallback: const _CrossBackdrop(),
-            ),
-          ),
+        // الصورة بشفافية من الشمال وبتتلاشى بتدرج خفيف ناحية اليمين، ومن فوق وتحت. مافيش صورة: الصليب القبطي
+        return SaintBackdropLayer(
+          dimmed: url == null,
+          photo: url == null
+              ? const _CrossBackdrop()
+              : LayoutBuilder(
+                  builder: (context, img) => SaintPhoto(
+                    url: url,
+                    alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
+                    fallback: const _CrossBackdrop(),
+                  ),
+                ),
           child: child,
         );
       },
     );
-  }
-}
-
-/// صورة التذكار كبورتريه جوه إطار بحواف مدوّرة جنب التاريخ والتذكار: الوش ظاهر كامل من غير ما تتخطى حدودها،
-/// وتحت بتتلاشى بلطف في الخلفية.
-class SaintPortrait extends StatelessWidget {
-  const SaintPortrait({super.key, required this.photo, required this.child});
-  final Widget photo, child;
-
-  static const width = 112.0, height = 148.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: child),
-      const SizedBox(width: 14),
-      Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: c.hairline),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .35 : .12), blurRadius: 14, offset: const Offset(0, 6))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: ShaderMask(
-          shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black, Colors.black, Colors.transparent], stops: [0, .84, 1]).createShader(r),
-          blendMode: BlendMode.dstIn,
-          child: photo,
-        ),
-      ),
-    ]);
   }
 }
 
@@ -498,12 +467,12 @@ class SaintBackdropLayer extends StatelessWidget {
               ).createShader(r),
               blendMode: BlendMode.dstIn,
               child: ShaderMask(
-                // من فوق بتبدأ من سما نضيفة (مكان النجمة) وتظهر تدريجياً، ومن تحت بتتلاشى
+                // من فوق ومن تحت بتتلاشى عشان مايبقاش فيه خط
                 shaderCallback: (r) => const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-                  stops: [0, .12, .5, .8, 1],
+                  colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+                  stops: [0, .08, .78, 1],
                 ).createShader(r),
                 blendMode: BlendMode.dstIn,
                 child: Opacity(opacity: dimmed ? .28 : .3, child: photo),
