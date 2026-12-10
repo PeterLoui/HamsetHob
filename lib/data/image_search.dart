@@ -13,13 +13,41 @@ class ImageSearch {
   static bool get configured {
     try {
       final s = AppSettings.instance;
-      return s.searchFallback && s.searchKey.isNotEmpty;
+      return s.searchFallback; // من غير مفتاح بيشتغل البحث بدون مفتاح (Bing)
     } on Error {
       return false; // الإعدادات لسه ماتحمّلتش
     }
   }
 
   static const providers = ['SerpApi (صور جوجل)', 'Brave Search'];
+
+  /// روابط الصور من صفحة نتايج صور Bing (من غير مفتاح): الأصلية وبعدها مصغّرتها اللي على خوادم Bing (أضمن لو الموقع الأصلي بيمنع).
+  /// ده مش API رسمي، فلو Bing غيّر الصفحة بيرجّع قايمة فاضية والواجهة بتعرض الصليب.
+  static List<String> parseBing(String body, {int count = 3}) {
+    final out = <String>[];
+    for (final m in RegExp(r'class="iusc"[^>]*\sm="([^"]+)"').allMatches(body).take(count)) {
+      final raw = m.group(1)!.replaceAll('&quot;', '"').replaceAll('&amp;', '&');
+      try {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        for (final u in [j['murl'], j['turl']]) {
+          if (u is String && u.startsWith('https://') && !out.contains(u)) out.add(u);
+        }
+      } catch (_) {/* عنصر مش مفهوم: نتخطاه */}
+    }
+    return out;
+  }
+
+  static Future<List<String>> searchKeyless(String query, {int count = 3}) async {
+    final r = await http.get(
+      Uri.https('www.bing.com', '/images/async', {'q': query, 'first': '1', 'count': '${count * 4}', 'setlang': 'ar', 'adlt': 'strict'}),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+        'Accept-Language': 'ar,en;q=0.8',
+      },
+    ).timeout(const Duration(seconds: 20));
+    if (r.statusCode >= 400) throw StateError('رد ${r.statusCode}');
+    return parseBing(utf8.decode(r.bodyBytes, allowMalformed: true), count: count);
+  }
 
   /// روابط الصور من رد SerpApi (engine=google_images): الأصلية ثم المصغّرة اللي على خوادم جوجل (أضمن لو الموقع الأصلي بيمنع).
   static List<String> parseSerpApi(String body, {int count = 3}) {
@@ -60,6 +88,7 @@ class ImageSearch {
     final st = AppSettings.instance;
     final k = key ?? st.searchKey;
     final pr = provider ?? st.searchProvider;
+    if (k.isEmpty) return searchKeyless(query, count: count);
     if (pr == 0) {
       final r = await http.get(Uri.https('serpapi.com', '/search.json', {
         'engine': 'google_images',

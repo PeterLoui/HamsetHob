@@ -200,7 +200,7 @@ class _MoreScreenState extends State<MoreScreen> {
           _group(null, [
             _item('التشغيل التلقائي', 'في شاومي وHyperOS: فعّله عشان الإذاعة ماتقفش بعد ما تخرج', () => NativeBridge.openBackgroundSettings('autostart')),
             _item('توفير البطارية', 'اختار «بدون قيود» للتطبيق', () => NativeBridge.openBackgroundSettings('battery')),
-            _item('البحث في الصور (مصدر صور التذكار)', settings.searchKey.isEmpty ? 'مش مفعّل: محتاج مفتاح SerpApi أو Brave مجاني' : (settings.searchFallback ? 'مفعّل (${ImageSearch.providers[settings.searchProvider]})' : 'متوقف'), _searchSetup),
+            _item('البحث في الصور (مصدر صور التذكار)', (settings.searchFallback ? (settings.searchKey.isEmpty ? 'مفعّل من غير مفتاح (Bing)، والمفتاح اختياري لنتايج أدق' : 'مفعّل (${ImageSearch.providers[settings.searchProvider]})') : 'متوقف'), _searchSetup),
             _item('فحص صورة تذكار اليوم', 'يجرّب تحميل الصورة من ويكيميديا ويقولك السبب لو فشلت', _checkImage),
             _item('فحص أزرار شاشة القفل والإشعارات', 'يتأكد من الإذن والبطارية وقناة الإذاعة', _checkMedia),
           ]),
