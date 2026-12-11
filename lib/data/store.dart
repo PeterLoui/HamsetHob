@@ -92,6 +92,10 @@ class AppSettings extends ChangeNotifier {
   bool get tasbehaArabic => _prefs.getBool('tsb_ar') ?? true;
   set tasbehaArabic(bool v) => _set(() => _prefs.setBool('tsb_ar', v));
 
+  /// إظهار القبطي بالحروف القبطية في التسبحة.
+  bool get tasbehaCopt => _prefs.getBool('tsb_cp') ?? true;
+  set tasbehaCopt(bool v) => _set(() => _prefs.setBool('tsb_cp', v));
+
   /// آخر يوم فتح فيه المستخدم تبويب القراءات (للنقطة التنبيهية).
   String get readingsSeen => _prefs.getString('readings_seen') ?? '';
   set readingsSeen(String v) => _prefs.setString('readings_seen', v);

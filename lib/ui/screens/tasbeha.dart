@@ -355,28 +355,24 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                 const SizedBox(height: 10),
                 Text('السلام لك يا مريم الحمامة الحسنة', style: context.scripture(size: 19)),
                 const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(child: Text('العربي', style: TextStyle(fontSize: 15, color: c.text))),
-                  AppSwitch(
-                      value: AppSettings.instance.tasbehaArabic,
-                      label: 'العربي',
-                      onChanged: (_) => change(() => setState(() {
-                            final a = AppSettings.instance;
-                            // لازم لغة واحدة ظاهرة على الأقل
-                            if (a.tasbehaArabic && !a.showCoptic) return;
-                            a.tasbehaArabic = !a.tasbehaArabic;
-                          }))),
-                ]),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('القبطي المعرّب', style: TextStyle(fontSize: 15, color: c.text)),
-                      Text('جنب العربي في العرض الأفقي، وتحته في الطولي', style: TextStyle(fontSize: 12, color: c.textFaint)),
-                    ]),
-                  ),
-                  AppSwitch(value: AppSettings.instance.showCoptic, label: 'القبطي المعرّب', onChanged: (_) => change(_toggleCoptic)),
-                ]),
+                for (final (label, sub, get, set) in <(String, String, bool Function(), void Function(bool))>[
+                  ('العربي', 'أول عمود من اليمين', () => AppSettings.instance.tasbehaArabic, (v) => AppSettings.instance.tasbehaArabic = v),
+                  ('القبطي', 'بالحروف القبطية', () => AppSettings.instance.tasbehaCopt, (v) => AppSettings.instance.tasbehaCopt = v),
+                  ('القبطي المعرّب', 'بحروف عربية', () => AppSettings.instance.showCoptic, (v) => AppSettings.instance.showCoptic = v),
+                ]) ...[
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(label, style: TextStyle(fontSize: 15, color: c.text)),
+                        Text(sub, style: TextStyle(fontSize: 12, color: c.textFaint)),
+                      ]),
+                    ),
+                    AppSwitch(value: get(), label: label, onChanged: (_) => change(() => _toggleLang(get, set))),
+                  ]),
+                  const SizedBox(height: 10),
+                ],
+                Text('الترتيب من اليمين للشمال: عربي، قبطي، قبطي معرّب. لازم لغة واحدة ظاهرة على الأقل.',
+                    style: TextStyle(fontSize: 12, color: c.textFaint)),
                 const SizedBox(height: 12),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -393,11 +389,13 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     );
   }
 
-  void _toggleCoptic() => setState(() {
-        final a = AppSettings.instance;
-        if (a.showCoptic && !a.tasbehaArabic) return; // لازم لغة واحدة ظاهرة على الأقل
-        a.showCoptic = !a.showCoptic;
-      });
+  /// تبديل لغة، بشرط إن لغة واحدة على الأقل تفضل ظاهرة.
+  void _toggleLang(bool Function() get, void Function(bool) set) {
+    final a = AppSettings.instance;
+    final on = [a.tasbehaArabic, a.tasbehaCopt, a.showCoptic].where((x) => x).length;
+    if (get() && on <= 1) return;
+    setState(() => set(!get()));
+  }
 
   /// الأسطر مقسّمة لمقاطع: كل ملاحظة طقسية لوحدها، وكل ٤ أسطر عادية مقطع.
   /// المقطع بيتعرض عربي كامل وتحته القبطي في مربع منفصل، بدل ما سطر عربي يتبعه سطر قبطي.
@@ -410,7 +408,10 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     }
 
     for (final l in lines) {
-      if (l.rubric) {
+      if (l.whole) {
+        flush();
+        out.add([l]);
+      } else if (l.rubric) {
         flush();
         out.add([l]);
       } else {
@@ -426,9 +427,22 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   /// القبطي بالحروف القبطية لسه مفيش مصدر ليه في البيانات، فبيظهر لما يتضاف.
   Widget _stanzaView(BuildContext context, List<TasbehaLine> g, bool land, bool showAr, bool coptic) {
     final cop = g.map((l) => l.coptic).whereType<String>().join('\n');
+    final copt = g.map((l) => l.copt).whereType<String>().join('\n');
+    final arText = g.map((l) => l.arabic).join('\n');
+    final c = context.colors;
+    final s = context.readingScale;
+    final showCopt = AppSettings.instance.tasbehaCopt && copt.isNotEmpty;
+    final showArz = coptic && cop.isNotEmpty;
+    // من اليمين للشمال: عربي، قبطي، قبطي معرّب. لو اللحن مالوش لغة، بنعرض اللي موجود.
     final parts = <Widget>[
-      if (showAr || cop.isEmpty || !coptic) Text(g.map((l) => l.arabic).join('\n'), style: context.scripture(size: 19)),
-      if (coptic && cop.isNotEmpty) CopticBox(cop),
+      if (showAr || (!showCopt && !showArz)) Text(arText, style: context.scripture(size: 19)),
+      if (showCopt)
+        _LangBlock(
+            label: 'قبطي',
+            child: Text(copt,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontFamily: 'NotoSansCoptic', fontSize: 17 * s, height: 1.9, color: c.text))),
+      if (showArz) CopticBox(cop, label: showCopt ? 'قبطي معرّب' : 'قبطي'),
     ];
     if (parts.length == 1) return parts.first;
     if (land) {
@@ -440,23 +454,25 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      parts[0],
-      const SizedBox(height: 8),
-      parts[1],
+      for (var k = 0; k < parts.length; k++) ...[
+        if (k > 0) const SizedBox(height: 8),
+        parts[k],
+      ],
     ]);
   }
 
   /// نسخ نص اللحن الحالي (العنوان والعربي، والقبطي المعرّب بعد كل مقطع لو مفعّل).
   void _copyCurrent() {
     final p = _pieces[_i];
-    final coptic = AppSettings.instance.showCoptic;
+    final a = AppSettings.instance;
     final body = _stanzas(p.lines).map((g) {
-      final arabic = g.map((l) => l.arabic).join('\n');
-      final cop = g.map((l) => l.coptic).whereType<String>().join('\n');
-      final ar0 = AppSettings.instance.tasbehaArabic;
-      if (g.first.rubric) return arabic;
-      if (!ar0) return cop.isNotEmpty ? cop : arabic;
-      return coptic && cop.isNotEmpty ? '$arabic\n\n$cop' : arabic;
+      if (g.first.rubric) return g.first.arabic;
+      final parts = [
+        if (a.tasbehaArabic) g.map((l) => l.arabic).join('\n'),
+        if (a.tasbehaCopt) g.map((l) => l.copt).whereType<String>().join('\n'),
+        if (a.showCoptic) g.map((l) => l.coptic).whereType<String>().join('\n'),
+      ].where((x) => x.isNotEmpty);
+      return (parts.isEmpty ? g.map((l) => l.arabic).join('\n') : parts.join('\n\n'));
     }).join('\n\n');
     Clipboard.setData(ClipboardData(text: '${p.title}\n\n$body'));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ اللحن')));
@@ -612,7 +628,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                           ? Text(g.first.arabic, style: TextStyle(fontSize: 13 * s, height: 1.7, fontWeight: FontWeight.w500, color: c.accent))
                           : _stanzaView(context, g, land, showAr, coptic),
                     ),
-                  if (i == count - 1) Text('النص: st-takla.org', style: TextStyle(fontSize: 11, color: c.textFaint)),
+                  if (i == count - 1) Text(_book.id == 'kiahk3' ? 'النص: stgeorgesaman.com' : 'النص: st-takla.org', style: TextStyle(fontSize: 11, color: c.textFaint)),
                 ],
               );
             },
@@ -812,5 +828,22 @@ class _TasbehaIndexState extends State<_TasbehaIndex> {
       }
     }
     return out;
+  }
+}
+
+/// عمود لغة بعنوان صغير (القبطي بالحروف القبطية).
+class _LangBlock extends StatelessWidget {
+  const _LangBlock({required this.label, required this.child});
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.accent)),
+      const SizedBox(height: 4),
+      child,
+    ]);
   }
 }

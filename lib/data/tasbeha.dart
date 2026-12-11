@@ -8,9 +8,17 @@ import 'net.dart' show normalizeArabic;
 
 /// سطر من التسبحة: النص العربي، والقبطي مكتوب بحروف عربية لو موجود. أو ملاحظة طقسية (rubric).
 class TasbehaLine {
-  const TasbehaLine({required this.arabic, this.coptic, this.rubric = false});
+  const TasbehaLine({required this.arabic, this.coptic, this.copt, this.whole = false, this.rubric = false});
   final String arabic;
+
+  /// القبطي المعرّب (بحروف عربية).
   final String? coptic;
+
+  /// القبطي بالحروف القبطية.
+  final String? copt;
+
+  /// السطر ده مقطع كامل بذاته (مش بيتجمّع مع اللي بعده).
+  final bool whole;
   final bool rubric;
 }
 
@@ -183,6 +191,7 @@ class TasbehaRepository {
             TasbehaLine(arabic: b['a'] as String, coptic: b['c'] as String?),
       ]);
     });
+    final extra = await _kiahkTriple();
     return TasbehaLibrary(root['source'] as String, [
       for (final bk in root['books'] as List)
         TasbehaBook(bk['id'] as String, bk['title'] as String, bk['sub'] as String, [
@@ -192,7 +201,30 @@ class TasbehaRepository {
                 TasbehaSection(s['title'] as String, [for (final id in s['pieces'] as List) pieces['$id']!]),
             ]),
         ], lib: lib),
+      if (extra != null) extra,
     ]);
+  }
+
+  /// كتاب كيهك بنصوص ثلاثية اللغة (عربي وقبطي وقبطي معرّب) من assets/tasbeha_kiahk.json.
+  Future<TasbehaBook?> _kiahkTriple() async {
+    if (asset != 'assets/tasbeha.json') return null;
+    try {
+      final root = jsonDecode(await rootBundle.loadString('assets/tasbeha_kiahk.json')) as Map<String, dynamic>;
+      return TasbehaBook('kiahk3', 'كيهك · ثلاثي اللغة', 'عربي · قبطي · قبطي معرّب (مكتبة الأنبا مارجرجس)', [
+        for (final g in root['groups'] as List)
+          TasbehaDay('${g['id']}', g['name'] as String, '${(g['pieces'] as List).length} لحن', [
+            TasbehaSection(g['name'] as String, [
+              for (final (i, p) in (g['pieces'] as List).indexed)
+                TasbehaPiece('k3_${g['id']}_$i', p['t'] as String, [
+                  for (final b in p['b'] as List)
+                    TasbehaLine(arabic: b['a'] as String, coptic: b['z'] as String?, copt: b['k'] as String?, whole: true),
+                ]),
+            ]),
+          ]),
+      ], lib: lib);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> saveLast(TasbehaBook book, TasbehaDay day, int index) async {
