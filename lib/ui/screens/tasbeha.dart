@@ -285,6 +285,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   late List<TasbehaPiece> _pieces = _day.pieces;
   late PageController _pages = PageController(initialPage: widget.index);
   late int _i = widget.index;
+  bool _chrome = true;
   // الأماكن اللي كنت فيها قبل ما تنتقل ليوم تاني، عشان زرار «ارجع لمكانك»
   final _history = <(TasbehaBook, TasbehaDay, int)>[];
 
@@ -355,10 +356,23 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                 Text('السلام لك يا مريم الحمامة الحسنة', style: context.scripture(size: 19)),
                 const SizedBox(height: 12),
                 Row(children: [
+                  Expanded(child: Text('العربي', style: TextStyle(fontSize: 15, color: c.text))),
+                  AppSwitch(
+                      value: AppSettings.instance.tasbehaArabic,
+                      label: 'العربي',
+                      onChanged: (_) => change(() => setState(() {
+                            final a = AppSettings.instance;
+                            // لازم لغة واحدة ظاهرة على الأقل
+                            if (a.tasbehaArabic && !a.showCoptic) return;
+                            a.tasbehaArabic = !a.tasbehaArabic;
+                          }))),
+                ]),
+                const SizedBox(height: 12),
+                Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('القبطي المعرّب', style: TextStyle(fontSize: 15, color: c.text)),
-                      Text('في مربع منفصل تحت كل مقطع من العربي', style: TextStyle(fontSize: 12, color: c.textFaint)),
+                      Text('جنب العربي في العرض الأفقي، وتحته في الطولي', style: TextStyle(fontSize: 12, color: c.textFaint)),
                     ]),
                   ),
                   AppSwitch(value: AppSettings.instance.showCoptic, label: 'القبطي المعرّب', onChanged: (_) => change(_toggleCoptic)),
@@ -379,7 +393,11 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     );
   }
 
-  void _toggleCoptic() => setState(() => AppSettings.instance.showCoptic = !AppSettings.instance.showCoptic);
+  void _toggleCoptic() => setState(() {
+        final a = AppSettings.instance;
+        if (a.showCoptic && !a.tasbehaArabic) return; // لازم لغة واحدة ظاهرة على الأقل
+        a.showCoptic = !a.showCoptic;
+      });
 
   /// الأسطر مقسّمة لمقاطع: كل ملاحظة طقسية لوحدها، وكل ٤ أسطر عادية مقطع.
   /// المقطع بيتعرض عربي كامل وتحته القبطي في مربع منفصل، بدل ما سطر عربي يتبعه سطر قبطي.
@@ -404,6 +422,30 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     return out;
   }
 
+  /// المقطع: العربي ثم القبطي ثم القبطي المعرّب (من اليمين للشمال). أفقياً أعمدة جنب بعض، وطولياً فوق بعض.
+  /// القبطي بالحروف القبطية لسه مفيش مصدر ليه في البيانات، فبيظهر لما يتضاف.
+  Widget _stanzaView(BuildContext context, List<TasbehaLine> g, bool land, bool showAr, bool coptic) {
+    final cop = g.map((l) => l.coptic).whereType<String>().join('\n');
+    final parts = <Widget>[
+      if (showAr || cop.isEmpty || !coptic) Text(g.map((l) => l.arabic).join('\n'), style: context.scripture(size: 19)),
+      if (coptic && cop.isNotEmpty) CopticBox(cop),
+    ];
+    if (parts.length == 1) return parts.first;
+    if (land) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var k = 0; k < parts.length; k++) ...[
+          if (k > 0) const SizedBox(width: 16),
+          Expanded(child: parts[k]),
+        ],
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      parts[0],
+      const SizedBox(height: 8),
+      parts[1],
+    ]);
+  }
+
   /// نسخ نص اللحن الحالي (العنوان والعربي، والقبطي المعرّب بعد كل مقطع لو مفعّل).
   void _copyCurrent() {
     final p = _pieces[_i];
@@ -411,7 +453,10 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     final body = _stanzas(p.lines).map((g) {
       final arabic = g.map((l) => l.arabic).join('\n');
       final cop = g.map((l) => l.coptic).whereType<String>().join('\n');
-      return coptic && cop.isNotEmpty && !g.first.rubric ? '$arabic\n\n$cop' : arabic;
+      final ar0 = AppSettings.instance.tasbehaArabic;
+      if (g.first.rubric) return arabic;
+      if (!ar0) return cop.isNotEmpty ? cop : arabic;
+      return coptic && cop.isNotEmpty ? '$arabic\n\n$cop' : arabic;
     }).join('\n\n');
     Clipboard.setData(ClipboardData(text: '${p.title}\n\n$body'));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ اللحن')));
@@ -472,15 +517,11 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     final coptic = AppSettings.instance.showCoptic;
     final s = context.readingScale;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Stack(fit: StackFit.expand, children: [
-      Padding(
-      padding: EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 8),
-      child: Column(children: [
-        ScreenHeader(
-          _day.sectionOf(_i),
-          subtitle: '${_day.name} · ${ar(_i + 1)} من ${ar(count)}',
-          onBack: widget.onBack,
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+    final land = MediaQuery.orientationOf(context) == Orientation.landscape;
+    final showAr = AppSettings.instance.tasbehaArabic;
+    // في العرض الأفقي: الهيدر والفوتر مدمجين، وبلمسة على النص بيختفوا خالص
+    final chrome = !land || _chrome;
+    final actions = Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
               icon: Icon(Icons.text_fields, color: c.text),
               tooltip: 'خيارات القراءة',
@@ -491,10 +532,33 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
               tooltip: 'كل الألحان',
               onPressed: _openIndex,
             ),
-          ]),
-        ),
+          ]);
+    return Stack(fit: StackFit.expand, children: [
+      Padding(
+      padding: EdgeInsets.fromLTRB(land ? 16 : 24, pad.top, land ? 16 : 24, land ? 2 : pad.bottom + 8),
+      child: Column(children: [
+        if (chrome && !land)
+          ScreenHeader(
+            _day.sectionOf(_i),
+            subtitle: '${_day.name} · ${ar(_i + 1)} من ${ar(count)}',
+            onBack: widget.onBack,
+            trailing: actions,
+          ),
+        if (chrome && land)
+          SizedBox(
+            height: 44,
+            child: Row(children: [
+              IconButton(icon: Icon(Icons.arrow_back, color: c.text), onPressed: widget.onBack, tooltip: 'رجوع'),
+              Expanded(
+                child: Text('${_day.sectionOf(_i)} · ${ar(_i + 1)} من ${ar(count)}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.textSoft)),
+              ),
+              actions,
+              const SizedBox(width: 44),
+            ]),
+          ),
         // زرار الرجوع لمكانك قبل ما تنتقل ليوم تاني
-        if (_history.isNotEmpty)
+        if (_history.isNotEmpty && chrome)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Padding(
@@ -524,7 +588,10 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
             ),
           ),
         Expanded(
-          child: PageView.builder(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: land ? () => setState(() => _chrome = !_chrome) : null,
+            child: PageView.builder(
             key: ValueKey('${_book.id}/${_day.id}'),
             controller: _pages,
             itemCount: count,
@@ -543,24 +610,17 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                       padding: const EdgeInsets.only(bottom: 16),
                       child: g.first.rubric
                           ? Text(g.first.arabic, style: TextStyle(fontSize: 13 * s, height: 1.7, fontWeight: FontWeight.w500, color: c.accent))
-                          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                              // المقطع بالعربي كامل
-                              Text(g.map((l) => l.arabic).join('\n'), style: context.scripture(size: 19)),
-                              // وتحته القبطي المعرّب في مربع منفصل
-                              if (coptic && g.any((l) => l.coptic != null)) ...[
-                                const SizedBox(height: 8),
-                                CopticBox(g.map((l) => l.coptic).whereType<String>().join('\n')),
-                              ],
-                            ]),
+                          : _stanzaView(context, g, land, showAr, coptic),
                     ),
                   if (i == count - 1) Text('النص: st-takla.org', style: TextStyle(fontSize: 11, color: c.textFaint)),
                 ],
               );
             },
           ),
+          ),
         ),
         // وأنت بتسحب الشريط: اسم اللحن اللي هتوصله
-        AnimatedOpacity(
+        if (chrome) AnimatedOpacity(
           opacity: _scrub == null ? 0 : 1,
           duration: const Duration(milliseconds: 150),
           child: Container(
@@ -571,8 +631,8 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: c.surface)),
           ),
         ),
-        const SizedBox(height: 6),
-        Row(children: [
+        if (chrome) SizedBox(height: land ? 0 : 6),
+        if (chrome) Row(children: [
           AppIconButton(icon: Icon(Icons.chevron_right, color: _i > 0 ? c.text : c.textFaint), label: 'السابق', onTap: () => _go(-1)),
           Expanded(
             child: Padding(
