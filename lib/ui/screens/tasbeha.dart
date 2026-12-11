@@ -172,8 +172,9 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
                   );
                 },
               ),
-              for (final b in lib.books) ...[
-                _groupLabel(context, b.title),
+              for (final (i, b) in lib.books.indexed) ...[
+                if (i == 0) _groupLabel(context, 'التسبحة'),
+                if (i == 1) _groupLabel(context, 'الأعياد والمناسبات'),
                 _Row(
                   title: b.title,
                   subtitle: b.days.isEmpty ? '${b.subtitle}\nهتتضاف قريباً' : b.subtitle,
@@ -213,7 +214,7 @@ class TasbehaBookScreen extends StatelessWidget {
           _Row(
             title: book.days[i].name,
             subtitle: book.days[i].subtitle,
-            badge: i == today ? 'اليوم' : null,
+            badge: book.id == 'annual' && i < 7 && i == today ? 'اليوم' : null,
             onTap: () => onOpenDay(book.days[i]),
           ),
       ],
@@ -628,7 +629,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                           ? Text(g.first.arabic, style: TextStyle(fontSize: 13 * s, height: 1.7, fontWeight: FontWeight.w500, color: c.accent))
                           : _stanzaView(context, g, land, showAr, coptic),
                     ),
-                  if (i == count - 1) Text(_book.id == 'kiahk3' ? 'النص: stgeorgesaman.com' : 'النص: st-takla.org', style: TextStyle(fontSize: 11, color: c.textFaint)),
+                  if (i == count - 1) Text('النص: stgeorgesaman.com', style: TextStyle(fontSize: 11, color: c.textFaint)),
                 ],
               );
             },
@@ -759,13 +760,22 @@ class _TasbehaIndexState extends State<_TasbehaIndex> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('كل الألحان', style: context.heading(size: 22)),
             const SizedBox(height: 12),
-            AppSegmented(
-              labels: [for (final b in widget.library.books) b.title.replaceFirst('التسبحة ', '')],
-              selectedIndex: widget.library.books.indexOf(_book),
-              onSelected: (i) => setState(() {
-                _book = widget.library.books[i];
-                _open = null;
-              }),
+            // ٢٠ كتاب (السنوية والمناسبات): شريط شارات بيتسحب أفقياً
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.library.books.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, i) => AppChip(
+                  label: widget.library.books[i].title,
+                  selected: identical(widget.library.books[i], _book),
+                  onTap: () => setState(() {
+                    _book = widget.library.books[i];
+                    _open = null;
+                  }),
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             Expanded(

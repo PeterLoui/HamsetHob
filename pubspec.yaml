@@ -39,7 +39,6 @@ flutter:
     - assets/pope_shenouda.png
     - assets/coptic_cross.png
     - assets/tasbeha.json
-    - assets/tasbeha_kiahk.json
     - assets/fonts/NotoSansCoptic-Regular.ttf
     - assets/liturgies.json
     - assets/study_fekry.json

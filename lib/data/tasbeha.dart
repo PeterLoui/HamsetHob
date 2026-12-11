@@ -109,7 +109,7 @@ class TasbehaLibrary {
     final inTitle = <TasbehaHit>[], inText = <TasbehaHit>[];
     for (final b in books) {
       final seen = <String>{};
-      final today = b.days.length > now.weekday % 7 ? b.days[now.weekday % 7] : null;
+      final today = b.id == 'annual' && b.days.length > now.weekday % 7 ? b.days[now.weekday % 7] : null;
       final order = [if (today != null) today, ...b.days.where((d) => !identical(d, today))];
       for (final d in order) {
         final pieces = d.pieces;
@@ -147,8 +147,12 @@ class TasbehaLibrary {
   /// تسبحة الليلة: الكيهكية في شهر كيهك، والسنوية باقي السنة، ويوم الأسبوع النهارده.
   (TasbehaBook, TasbehaDay) tonight(DateTime now) {
     final kiahk = CopticDate.fromGregorian(now).month == 4;
-    final b = book(kiahk ? 'kiahk' : 'annual') ?? books.first;
-    return (b, b.days[now.weekday % 7]); // الأحد = ٠
+    if (kiahk) {
+      final k = book('kiahk');
+      if (k != null && k.days.isNotEmpty) return (k, k.days.first);
+    }
+    final b = book('annual') ?? books.first;
+    return (b, b.days[b.days.length > now.weekday % 7 ? now.weekday % 7 : 0]); // الأحد = ٠
   }
 }
 
@@ -160,8 +164,8 @@ class TasbehaPosition {
   final int index;
 }
 
-/// التسبحة من assets/tasbeha.json، فبتتقري من غير نت.
-/// الترتيب على ترتيب تسبحة نصف الليل، والنص من الإبصلمودية على st-takla.org.
+/// التسبحة والألحان من assets/tasbeha.json (مكتبة الألحان بكنيسة مارجرجس بنزلة السمان)، فبتتقري من غير نت.
+/// كل مقطع عربي وقبطي وقبطي معرّب.
 class TasbehaRepository {
   TasbehaRepository._(this.asset, this.lib, this._lastKey);
   static final instance = TasbehaRepository._('assets/tasbeha.json', 'tasbeha', 'tasbeha_last');
@@ -188,10 +192,9 @@ class TasbehaRepository {
           if ((b as Map).containsKey('r'))
             TasbehaLine(arabic: b['r'] as String, rubric: true)
           else
-            TasbehaLine(arabic: b['a'] as String, coptic: b['c'] as String?),
+            TasbehaLine(arabic: b['a'] as String, coptic: b['z'] as String?, copt: b['k'] as String?, whole: true),
       ]);
     });
-    final extra = await _kiahkTriple();
     return TasbehaLibrary(root['source'] as String, [
       for (final bk in root['books'] as List)
         TasbehaBook(bk['id'] as String, bk['title'] as String, bk['sub'] as String, [
@@ -201,30 +204,7 @@ class TasbehaRepository {
                 TasbehaSection(s['title'] as String, [for (final id in s['pieces'] as List) pieces['$id']!]),
             ]),
         ], lib: lib),
-      if (extra != null) extra,
     ]);
-  }
-
-  /// كتاب كيهك بنصوص ثلاثية اللغة (عربي وقبطي وقبطي معرّب) من assets/tasbeha_kiahk.json.
-  Future<TasbehaBook?> _kiahkTriple() async {
-    if (asset != 'assets/tasbeha.json') return null;
-    try {
-      final root = jsonDecode(await rootBundle.loadString('assets/tasbeha_kiahk.json')) as Map<String, dynamic>;
-      return TasbehaBook('kiahk3', 'كيهك · ثلاثي اللغة', 'عربي · قبطي · قبطي معرّب (مكتبة الأنبا مارجرجس)', [
-        for (final g in root['groups'] as List)
-          TasbehaDay('${g['id']}', g['name'] as String, '${(g['pieces'] as List).length} لحن', [
-            TasbehaSection(g['name'] as String, [
-              for (final (i, p) in (g['pieces'] as List).indexed)
-                TasbehaPiece('k3_${g['id']}_$i', p['t'] as String, [
-                  for (final b in p['b'] as List)
-                    TasbehaLine(arabic: b['a'] as String, coptic: b['z'] as String?, copt: b['k'] as String?, whole: true),
-                ]),
-            ]),
-          ]),
-      ], lib: lib);
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<void> saveLast(TasbehaBook book, TasbehaDay day, int index) async {
