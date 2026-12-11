@@ -625,10 +625,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                         listenable: RadioPlayer.instance,
                         builder: (context, _) {
                           final p = RadioPlayer.instance;
-                          final mini = p.nowPlaying != null && !p.hasPending ? 68.0 : 0.0;
+                          final mini = DockPlayer.visible(p) ? DockPlayer.height : 0.0;
                           return Padding(
                             // المحتوى بيدخل شوية تحت الكبسولة العائمة (التلاشي بيغطي الحافة)، فمفيش فراغ كبير فوقها
-                            padding: EdgeInsets.only(bottom: barArea + mini - 22),
+                            padding: EdgeInsets.only(bottom: barArea + mini - 8),
                             child: ShaderMask(
                               // تلاشي الحافة السفلية للمحتوى
                               shaderCallback: (r) => const LinearGradient(
@@ -675,16 +675,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             Positioned(
               left: 0,
               right: 0,
-              bottom: barArea + 2,
-              child: MiniPlayer(onOpen: () => _open(const RadioOverlay())),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
               bottom: 0,
               child: BottomNavBar(
                 selectedIndex: _tab,
                 tabs: _tabs,
+                above: DockPlayer(onOpen: () => _open(const RadioOverlay())),
                 onTabSelected: (i) => setState(() => _tab = i),
               ),
             ),

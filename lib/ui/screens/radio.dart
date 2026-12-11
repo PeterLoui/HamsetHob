@@ -46,7 +46,8 @@ class _RadioScreenState extends State<RadioScreen> {
     _load(reset: true);
     SermonDownloads.instance.addListener(_onDownloads);
     _scroll.addListener(() {
-      if (_scroll.position.extentAfter < 600 && _page < _totalPages) _load(reset: false);
+      if (_scroll.position.extentAfter < 600 && _page < _totalPages)
+        _load(reset: false);
     });
   }
 
@@ -80,7 +81,8 @@ class _RadioScreenState extends State<RadioScreen> {
       _totalPages = 1;
       _sermons
         ..clear()
-        ..addAll(SermonDownloads.instance.sermons.where((s) => q.isEmpty || s.title.contains(q) || s.summary.contains(q)));
+        ..addAll(SermonDownloads.instance.sermons.where(
+            (s) => q.isEmpty || s.title.contains(q) || s.summary.contains(q)));
     });
   }
 
@@ -113,9 +115,11 @@ class _RadioScreenState extends State<RadioScreen> {
     final player = RadioPlayer.instance;
     return ListView(
       controller: _scroll,
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, MediaQuery.paddingOf(context).bottom + 32),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16,
+          MediaQuery.paddingOf(context).bottom + 32),
       children: [
-        ScreenHeader('المكتبة السمعية', subtitle: 'البابا شنودة الثالث', onBack: widget.onBack),
+        ScreenHeader('المكتبة السمعية',
+            subtitle: 'البابا شنودة الثالث', onBack: widget.onBack),
         _NowPlaying(onStartRadio: () => player.startRadio(_category)),
         const SizedBox(height: 14),
         SizedBox(
@@ -126,7 +130,9 @@ class _RadioScreenState extends State<RadioScreen> {
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
               // أول تبويب: العظات المحمّلة على الجهاز
-              final cat = i == 0 ? const SermonCategory(_downloadsTab, 'المحمّلة') : sermonCategories[i - 1];
+              final cat = i == 0
+                  ? const SermonCategory(_downloadsTab, 'المحمّلة')
+                  : sermonCategories[i - 1];
               return AppChip(
                 label: cat.name,
                 selected: cat.id == _category,
@@ -150,7 +156,8 @@ class _RadioScreenState extends State<RadioScreen> {
           },
         ),
         const SizedBox(height: 12),
-        if (_category == _downloadsTab) _DownloadsSummary(onChanged: _showDownloads),
+        if (_category == _downloadsTab)
+          _DownloadsSummary(onChanged: _showDownloads),
         if (_failed && _sermons.isEmpty)
           Text(
               SermonDownloads.instance.count > 0
@@ -158,10 +165,19 @@ class _RadioScreenState extends State<RadioScreen> {
                   : 'تعذّر تحميل العظات، تأكد من الاتصال بالإنترنت',
               style: TextStyle(color: c.textSoft)),
         if (!_loading && !_failed && _sermons.isEmpty)
-          Text(_category == _downloadsTab ? 'ما حمّلتش عظات لسه. اضغط على سهم التحميل جنب أي عظة.' : 'لا توجد عظات مطابقة',
+          Text(
+              _category == _downloadsTab
+                  ? 'ما حمّلتش عظات لسه. اضغط على سهم التحميل جنب أي عظة.'
+                  : 'لا توجد عظات مطابقة',
               style: TextStyle(color: c.textSoft)),
-        for (final s in _sermons) ...[_SermonRow(sermon: s), const SizedBox(height: 10)],
-        if (_loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+        for (final s in _sermons) ...[
+          _SermonRow(sermon: s),
+          const SizedBox(height: 10)
+        ],
+        if (_loading)
+          const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: CircularProgressIndicator())),
       ],
     );
   }
@@ -189,8 +205,11 @@ class _NowPlaying extends StatelessWidget {
               child: Container(
                 width: 64,
                 height: 64,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: c.live.withValues(alpha: .08)),
-                child: Center(child: AppIconView(AppIcon.radio, size: 34, color: c.live)),
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c.live.withValues(alpha: .08)),
+                child: Center(
+                    child: AppIconView(AppIcon.radio, size: 34, color: c.live)),
               ),
             ),
             const SizedBox(height: 12),
@@ -198,7 +217,8 @@ class _NowPlaying extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.text)),
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w700, color: c.text)),
             Text(
               now == null ? 'عظات عشوائية متتالية من المكتبة' : player.subtitle,
               style: TextStyle(fontSize: 12, color: c.textSoft),
@@ -206,49 +226,84 @@ class _NowPlaying extends StatelessWidget {
             if (now != null && !player.live) ...[
               const SizedBox(height: 10),
               AppSlider(
-                value: dur == 0 ? 0 : (player.position.inMilliseconds / dur).clamp(0, 1).toDouble(),
-                onChanged: (v) => player.seekTo(Duration(milliseconds: (v * dur).round())),
+                value: dur == 0
+                    ? 0
+                    : (player.position.inMilliseconds / dur)
+                        .clamp(0, 1)
+                        .toDouble(),
+                onChanged: (v) =>
+                    player.seekTo(Duration(milliseconds: (v * dur).round())),
               ),
               Row(children: [
-                Text(formatTime(player.position), style: TextStyle(fontSize: 11, color: c.textFaint)),
+                Text(formatTime(player.position),
+                    style: TextStyle(fontSize: 11, color: c.textFaint)),
                 const Spacer(),
-                Text(formatTime(player.duration), style: TextStyle(fontSize: 11, color: c.textFaint)),
+                Text(formatTime(player.duration),
+                    style: TextStyle(fontSize: 11, color: c.textFaint)),
               ]),
               const SizedBox(height: 4),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                RoundAction(icon: AppIconView(AppIcon.back30, size: 22, color: c.text), onTap: () => player.seekBy(-30), tooltip: 'رجوع ٣٠ ثانية', size: 46),
+                RoundAction(
+                    icon: AppIconView(AppIcon.back30, size: 22, color: c.text),
+                    onTap: () => player.seekBy(-30),
+                    tooltip: 'رجوع ٣٠ ثانية',
+                    size: 46),
                 const SizedBox(width: 18),
                 const PlayButton(size: 62),
                 const SizedBox(width: 18),
-                RoundAction(icon: AppIconView(AppIcon.forward30, size: 22, color: c.text), onTap: () => player.seekBy(30), tooltip: 'تقديم ٣٠ ثانية', size: 46),
+                RoundAction(
+                    icon:
+                        AppIconView(AppIcon.forward30, size: 22, color: c.text),
+                    onTap: () => player.seekBy(30),
+                    tooltip: 'تقديم ٣٠ ثانية',
+                    size: 46),
                 if (player.radioOn) ...[
                   const SizedBox(width: 18),
-                  RoundAction(icon: AppIconView(AppIcon.next, size: 22, color: c.text), onTap: player.next, tooltip: 'العظة التالية', size: 46),
+                  RoundAction(
+                      icon: AppIconView(AppIcon.next, size: 22, color: c.text),
+                      onTap: player.next,
+                      tooltip: 'العظة التالية',
+                      size: 46),
                 ],
               ]),
             ],
             const SizedBox(height: 12),
-            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-              Pill(player.radioOn ? 'إيقاف البث المتواصل' : 'بث متواصل عشوائي',
-                  onTap: player.radioOn ? player.stopRadio : onStartRadio),
-              Pill(sleepLabel(player), filled: player.sleepOn, onTap: () => showSleepTimer(context)),
-            ]),
+            Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Pill(
+                      player.radioOn
+                          ? 'إيقاف البث المتواصل'
+                          : 'بث متواصل عشوائي',
+                      onTap: player.radioOn ? player.stopRadio : onStartRadio),
+                  Pill(sleepLabel(player),
+                      filled: player.sleepOn,
+                      onTap: () => showSleepTimer(context)),
+                ]),
             if (player.notificationsOff && now != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Row(children: [
                   Expanded(
-                    child: Text('الإشعارات مقفولة، فمش هتظهر أزرار التشغيل والإيقاف في شاشة القفل وشريط الإشعارات',
-                        style: TextStyle(fontSize: 12, height: 1.5, color: c.textSoft)),
+                    child: Text(
+                        'الإشعارات مقفولة، فمش هتظهر أزرار التشغيل والإيقاف في شاشة القفل وشريط الإشعارات',
+                        style: TextStyle(
+                            fontSize: 12, height: 1.5, color: c.textSoft)),
                   ),
                   TextButton(
                     onPressed: NativeBridge.openNotificationSettings,
-                    child: Text('فتح الإعدادات', style: TextStyle(color: c.live)),
+                    child:
+                        Text('فتح الإعدادات', style: TextStyle(color: c.live)),
                   ),
                 ]),
               ),
             if (player.error != null)
-              Padding(padding: const EdgeInsets.only(top: 8), child: Text(player.error!, style: TextStyle(fontSize: 12, color: c.saint))),
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(player.error!,
+                      style: TextStyle(fontSize: 12, color: c.saint))),
           ]);
         },
       ),
@@ -276,24 +331,43 @@ class _SermonRow extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: current ? c.live : c.chip),
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: current ? c.live : c.chip),
               child: Center(
                 child: player.loadingId == sermon.id
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : AppIconView(current && player.isPlaying ? AppIcon.pause : AppIcon.play,
-                        size: 18, color: current ? c.onLive : c.text),
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : AppIconView(
+                        current && player.isPlaying
+                            ? AppIcon.pause
+                            : AppIcon.play,
+                        size: 18,
+                        color: current ? c.onLive : c.text),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(sermon.title,
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.text)),
-                Text(categoryName(sermon.categoryId), style: TextStyle(fontSize: 11, color: c.textFaint)),
-                if (sermon.summary.isNotEmpty)
-                  Text(sermon.summary,
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.5, color: c.textSoft)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(sermon.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: c.text)),
+                    Text(categoryName(sermon.categoryId),
+                        style: TextStyle(fontSize: 11, color: c.textFaint)),
+                    if (sermon.summary.isNotEmpty)
+                      Text(sermon.summary,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12, height: 1.5, color: c.textSoft)),
+                  ]),
             ),
             _DownloadButton(sermon: sermon),
           ]),
@@ -329,15 +403,19 @@ class _DownloadButton extends StatelessWidget {
         icon: SizedBox(
           width: 22,
           height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2, value: p > 0 ? p : null, color: c.live),
+          child: CircularProgressIndicator(
+              strokeWidth: 2, value: p > 0 ? p : null, color: c.live),
         ),
         onTap: () => d.cancel(id),
       );
     }
     return RoundAction(
       size: 40,
-      tooltip: d.failed(id) ? 'فشل التحميل، حاول تاني' : 'تحميل العظة لسماعها من غير نت',
-      icon: Icon(d.failed(id) ? Icons.refresh_rounded : Icons.download_rounded, size: 20, color: c.textSoft),
+      tooltip: d.failed(id)
+          ? 'فشل التحميل، حاول تاني'
+          : 'تحميل العظة لسماعها من غير نت',
+      icon: Icon(d.failed(id) ? Icons.refresh_rounded : Icons.download_rounded,
+          size: 20, color: c.textSoft),
       onTap: () => d.download(sermon),
     );
   }
@@ -350,8 +428,12 @@ Future<void> _confirmDelete(BuildContext context, Sermon s) async {
       title: const Text('حذف العظة من الجهاز؟'),
       content: Text(s.title, maxLines: 3, overflow: TextOverflow.ellipsis),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء')),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف')),
       ],
     ),
   );
@@ -376,7 +458,8 @@ class _DownloadsSummary extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 10),
           child: Row(children: [
             Expanded(
-              child: Text('${ar(d.count)} ${d.count == 1 ? 'عظة' : 'عظات'} • ${ar(mb)} ميجا على الجهاز',
+              child: Text(
+                  '${ar(d.count)} ${d.count == 1 ? 'عظة' : 'عظات'} • ${ar(mb)} ميجا على الجهاز',
                   style: TextStyle(fontSize: 12, color: c.textFaint)),
             ),
             TextButton(
@@ -386,8 +469,12 @@ class _DownloadsSummary extends StatelessWidget {
                   builder: (ctx) => AlertDialog(
                     title: const Text('حذف كل العظات المحمّلة؟'),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف الكل')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('إلغاء')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('حذف الكل')),
                     ],
                   ),
                 );
@@ -427,28 +514,121 @@ class MiniPlayer extends StatelessWidget {
             spread: 22,
             strength: 1.4,
             child: GlassPanel(
-            radius: 29,
-            height: 58,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            onTap: onOpen,
-            child: Row(children: [
-              const PlayButton(size: 42),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(now.title,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.text)),
-                  Text(player.subtitle,
-                      maxLines: 1, style: TextStyle(fontSize: 11, color: c.textSoft)),
-                ]),
-              ),
-              if (player.sleepOn) Icon(Icons.bedtime_outlined, size: 18, color: c.textFaint),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: AppIconView(AppIcon.radio, size: 20, color: c.textFaint)),
-            ]),
-          ),
+              radius: 29,
+              height: 58,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              onTap: onOpen,
+              child: Row(children: [
+                const PlayButton(size: 42),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(now.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: c.text)),
+                        Text(player.subtitle,
+                            maxLines: 1,
+                            style: TextStyle(fontSize: 11, color: c.textSoft)),
+                      ]),
+                ),
+                if (player.sleepOn)
+                  Icon(Icons.bedtime_outlined, size: 18, color: c.textFaint),
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: AppIconView(AppIcon.radio,
+                        size: 20, color: c.textFaint)),
+              ]),
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+/// شريط المشغّل جوه الشريط السفلي: زرار التشغيل والعنوان، وخط تقدّم رفيع للعظات. بيختفي لما مفيش حاجة شغالة.
+class DockPlayer extends StatelessWidget {
+  const DockPlayer({super.key, required this.onOpen});
+  final VoidCallback onOpen;
+
+  /// ارتفاع الشريط لما يكون ظاهر (الشيل بيستخدمه في حساب المساحة).
+  static const height = 58.0;
+
+  static bool visible(RadioPlayer p) => p.nowPlaying != null && !p.hasPending;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final player = RadioPlayer.instance;
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final now = player.nowPlaying;
+        if (!visible(player) || now == null) return const SizedBox.shrink();
+        final total = player.duration.inMilliseconds;
+        final progress = !player.live && total > 0
+            ? (player.position.inMilliseconds / total).clamp(0.0, 1.0)
+            : null;
+        return DockPlayerBar(
+          title: now.title,
+          subtitle: player.subtitle,
+          progress: progress,
+          sleep: player.sleepOn,
+          leading: const PlayButton(size: 40),
+          onOpen: onOpen,
+        );
+      },
+    );
+  }
+}
+
+/// شكل شريط المشغّل (منفصل عن المشغّل نفسه عشان المعاينة والاختبار).
+class DockPlayerBar extends StatelessWidget {
+  const DockPlayerBar({super.key, required this.title, required this.subtitle, this.progress, this.sleep = false, required this.leading, required this.onOpen});
+  final String title, subtitle;
+  final double? progress;
+  final bool sleep;
+  final Widget leading;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: onOpen,
+      child: Container(
+        height: DockPlayer.height,
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.hairline))),
+        child: Stack(children: [
+          Row(children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.text)),
+                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.textSoft)),
+              ]),
+            ),
+            if (sleep) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Icon(Icons.bedtime_outlined, size: 18, color: c.textFaint)),
+            Icon(Icons.keyboard_arrow_up, size: 22, color: c.textFaint),
+          ]),
+          if (progress != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: LinearProgressIndicator(value: progress, minHeight: 2, color: c.accent, backgroundColor: Colors.transparent),
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -469,9 +649,11 @@ Future<void> showSleepTimer(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: c.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (context) {
-      Widget option(String label, VoidCallback onTap, {bool on = false}) => InkWell(
+      Widget option(String label, VoidCallback onTap, {bool on = false}) =>
+          InkWell(
             onTap: () {
               onTap();
               Navigator.of(context).pop();
@@ -479,27 +661,37 @@ Future<void> showSleepTimer(BuildContext context) {
             child: Container(
               height: 52,
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.hairline))),
+              decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: c.hairline))),
               child: Row(children: [
-                Expanded(child: Text(label, style: TextStyle(fontSize: 16, color: c.text))),
+                Expanded(
+                    child: Text(label,
+                        style: TextStyle(fontSize: 16, color: c.text))),
                 if (on) Icon(Icons.check, size: 20, color: c.text),
               ]),
             ),
           );
       return SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
-            child: Text('مؤقت النوم', style: context.heading(size: 20)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: Text('الصوت بيخفت شوية شوية وبعدين يقف', style: TextStyle(fontSize: 13, color: c.textSoft)),
-          ),
-          for (final m in const [15, 30, 45, 60]) option('بعد ${ar(m)} دقيقة', () => p.setSleep(Duration(minutes: m))),
-          if (!p.live) option('آخر العظة', p.setSleepAtEnd, on: p.sleepAtEnd),
-          if (p.sleepOn) option('إلغاء المؤقت', () => p.setSleep(null)),
-        ]),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+                child: Text('مؤقت النوم', style: context.heading(size: 20)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: Text('الصوت بيخفت شوية شوية وبعدين يقف',
+                    style: TextStyle(fontSize: 13, color: c.textSoft)),
+              ),
+              for (final m in const [15, 30, 45, 60])
+                option('بعد ${ar(m)} دقيقة',
+                    () => p.setSleep(Duration(minutes: m))),
+              if (!p.live)
+                option('آخر العظة', p.setSleepAtEnd, on: p.sleepAtEnd),
+              if (p.sleepOn) option('إلغاء المؤقت', () => p.setSleep(null)),
+            ]),
       );
     },
   );

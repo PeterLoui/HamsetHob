@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'theme.dart';
 
@@ -219,23 +220,28 @@ class NavTab {
   const NavTab({required this.label, required this.icon});
 }
 
-/// ارتفاع الشريط السفلي العائم (الكبسولة + المسافة تحتها) بدون مساحة النظام.
-double bottomBarHeight(BuildContext context) => _barHeight + _barGap + 8;
+/// ارتفاع صف التبويبات في الشريط السفلي بدون مساحة النظام (وبدون شريط المشغّل لو ظاهر).
+double bottomBarHeight(BuildContext context) => _tabsHeight;
 
-const _barHeight = 64.0;
-const _barGap = 14.0;
+const _tabsHeight = 64.0;
 
-/// الشريط السفلي العائم: كبسولة فوق المحتوى. التبويب المفتوح حبة ملونة فيها الأيقونة والاسم، والباقي أيقونات.
+/// الشريط السفلي: لوح ملتصق بالحافة السفلية زي حاشية الكتاب. الصف الأول (لو فيه صوت شغال) شريط المشغّل بخط تقدّم،
+/// وتحته التبويبات: الأيقونة والاسم ظاهرين دايماً، وعلامة كتاب حمراء بتنزلق فوق التبويب المفتوح.
+/// اللمس على أي مكان في خانة التبويب بيفتحه، وسحب الإصبع على الصف بيمرّ بين التبويبات.
 class BottomNavBar extends StatefulWidget {
   final int selectedIndex;
   final List<NavTab> tabs;
   final ValueChanged<int> onTabSelected;
+
+  /// ويدجت فوق التبويبات جوه نفس اللوح (شريط المشغّل)؛ بيرجّع [SizedBox.shrink] لما مفيش حاجة.
+  final Widget? above;
 
   const BottomNavBar({
     super.key,
     required this.selectedIndex,
     required this.tabs,
     required this.onTabSelected,
+    this.above,
   });
 
   @override
@@ -245,9 +251,8 @@ class BottomNavBar extends StatefulWidget {
 class _BottomNavBarState extends State<BottomNavBar> {
   int get selectedIndex => widget.selectedIndex;
   List<NavTab> get tabs => widget.tabs;
-  ValueChanged<int> get onTabSelected => widget.onTabSelected;
 
-  /// التبويب تحت نقطة [dx] من عرض الكبسولة [width] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي).
+  /// التبويب تحت نقطة [dx] من عرض الصف [width] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي).
   int _indexAt(double dx, double width, bool rtl) {
     final f = (dx / width).clamp(0.0, .9999);
     final i = (f * tabs.length).floor();
@@ -256,7 +261,9 @@ class _BottomNavBarState extends State<BottomNavBar> {
 
   void _pick(double dx, double width, bool rtl) {
     final i = _indexAt(dx, width, rtl);
-    if (i != selectedIndex) onTabSelected(i);
+    if (i == selectedIndex) return;
+    HapticFeedback.selectionClick();
+    widget.onTabSelected(i);
   }
 
   @override
@@ -264,97 +271,122 @@ class _BottomNavBarState extends State<BottomNavBar> {
     final c = context.colors;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final safe = MediaQuery.paddingOf(context).bottom;
-    final onPill = c.isDark ? const Color(0xFF14120F) : Colors.white;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(14, 0, 14, safe + _barGap),
-      child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // لمسة على أي مكان في خانة التبويب، أو سحب الإصبع على الشريط يمين وشمال عشان تنقّل بينهم
-          onTapUp: (d) => _pick(d.localPosition.dx, w, rtl),
-          onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
-          onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
-          child: Container(
-            height: _barHeight,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: c.card.withValues(alpha: .97),
-              borderRadius: BorderRadius.circular(_barHeight / 2),
-              border:
-                  Border.all(color: Color.lerp(c.hairline, c.navGlow, .45)!),
-              boxShadow: [
-                // وهج خفيف حوالين الكبسولة بلون الشمعة، فوق ظل ناعم
-                BoxShadow(
-                    color: c.navGlow.withValues(alpha: c.isDark ? .22 : .16),
-                    blurRadius: 24,
-                    spreadRadius: -1),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: c.isDark ? .45 : .12),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
+    final n = tabs.length;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card.withValues(alpha: .98),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border(
+            top: BorderSide(color: Color.lerp(c.hairline, c.navGlow, .35)!)),
+        boxShadow: [
+          BoxShadow(
+              color: c.navGlow.withValues(alpha: c.isDark ? .16 : .10),
+              blurRadius: 22,
+              offset: const Offset(0, -4)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: c.isDark ? .45 : .10),
+              blurRadius: 18,
+              offset: const Offset(0, -6)),
+        ],
+      ),
+      padding: EdgeInsets.only(bottom: safe),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (widget.above != null) widget.above!,
+        LayoutBuilder(builder: (context, box) {
+          final w = box.maxWidth;
+          final cell = w / n;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) => _pick(d.localPosition.dx, w, rtl),
+            onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
+            onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
+            child: SizedBox(
+              height: _tabsHeight,
+              child: Stack(children: [
+                // علامة الكتاب: بتنزل من حافة اللوح فوق التبويب المفتوح وبتنزلق بين التبويبات
+                AnimatedPositionedDirectional(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  start: selectedIndex * cell + (cell - 34) / 2,
+                  top: 0,
+                  width: 34,
+                  height: 5,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.accent,
+                      borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(6)),
+                      boxShadow: [
+                        BoxShadow(
+                            color: c.accent.withValues(alpha: .45),
+                            blurRadius: 12)
+                      ],
+                    ),
+                  ),
                 ),
-              ],
-            ),
-            child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (var i = 0; i < tabs.length; i++)
-                    Semantics(
-                      selected: i == selectedIndex,
-                      button: true,
-                      label: tabs[i].label,
-                      child: IgnorePointer(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          height: 48,
-                          constraints: const BoxConstraints(minWidth: 42),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: i == selectedIndex ? 12 : 4),
-                          decoration: BoxDecoration(
-                            color: i == selectedIndex
-                                ? c.navGlow
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(24),
-                            boxShadow: i == selectedIndex
-                                ? [
-                                    BoxShadow(
-                                        color: c.navGlow.withValues(alpha: .33),
-                                        blurRadius: 18)
-                                  ]
-                                : const [],
-                          ),
-                          child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                IconTheme(
-                                  data: IconThemeData(
-                                      color: i == selectedIndex
-                                          ? onPill
-                                          : c.textFaint,
-                                      size: 24),
-                                  child: tabs[i].icon,
-                                ),
-                                if (i == selectedIndex) ...[
-                                  const SizedBox(width: 7),
-                                  Text(tabs[i].label,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: onPill)),
-                                ],
-                              ]),
-                        ),
+                Row(children: [
+                  for (var i = 0; i < n; i++)
+                    Expanded(
+                      child: Semantics(
+                        selected: i == selectedIndex,
+                        button: true,
+                        label: tabs[i].label,
+                        child: ExcludeSemantics(
+                            child: _TabCell(
+                                tab: tabs[i], selected: i == selectedIndex)),
                       ),
                     ),
                 ]),
-          ),
-        );
-      }),
+              ]),
+            ),
+          );
+        }),
+      ]),
     );
+  }
+}
+
+class _TabCell extends StatelessWidget {
+  const _TabCell({required this.tab, required this.selected});
+  final NavTab tab;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = selected ? c.accent : c.textFaint;
+    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        width: 54,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? c.accent.withValues(alpha: c.isDark ? .18 : .10)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutBack,
+          scale: selected ? 1.08 : 1,
+          child: IconTheme(
+              data: IconThemeData(color: color, size: 24), child: tab.icon),
+        ),
+      ),
+      const SizedBox(height: 3),
+      AnimatedDefaultTextStyle(
+        duration: const Duration(milliseconds: 200),
+        style: TextStyle(
+            fontSize: 11.5,
+            height: 1.1,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: color),
+        child: Text(tab.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ]);
   }
 }
 
