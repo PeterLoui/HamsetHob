@@ -88,6 +88,10 @@ class AppSettings extends ChangeNotifier {
   set feastAt(int v) => _set(() => _prefs.setInt('rem_feast_at', v));
 
   /// تذكير آية اليوم: وقته -١ يعني تلقائي (بيتظبط على وقت فتحك للتطبيق).
+  /// آخر يوم فتح فيه المستخدم تبويب القراءات (للنقطة التنبيهية).
+  String get readingsSeen => _prefs.getString('readings_seen') ?? '';
+  set readingsSeen(String v) => _prefs.setString('readings_seen', v);
+
   bool get verseReminder => _prefs.getBool('rem_verse') ?? false;
   set verseReminder(bool v) => _set(() => _prefs.setBool('rem_verse', v));
 

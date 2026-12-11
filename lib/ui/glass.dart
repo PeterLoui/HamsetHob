@@ -217,7 +217,10 @@ class ScreenHeader extends StatelessWidget {
 class NavTab {
   final String label;
   final Widget icon;
-  const NavTab({required this.label, required this.icon});
+
+  /// نقطة تنبيه صغيرة على الأيقونة (فيه حاجة جديدة/مستنياك).
+  final bool badge;
+  const NavTab({required this.label, required this.icon, this.badge = false});
 }
 
 /// ارتفاع صف التبويبات في الشريط السفلي بدون مساحة النظام (وبدون شريط المشغّل لو ظاهر).
@@ -233,6 +236,12 @@ class BottomNavBar extends StatefulWidget {
   final List<NavTab> tabs;
   final ValueChanged<int> onTabSelected;
 
+  /// ضغط على التبويب المفتوح بالفعل (يرجّعه لأول الصفحة).
+  final ValueChanged<int>? onTabReselected;
+
+  /// ضغطة مطوّلة على تبويب (اختصارات).
+  final ValueChanged<int>? onTabLongPress;
+
   /// ويدجت فوق التبويبات جوه نفس اللوح (شريط المشغّل)؛ بيرجّع [SizedBox.shrink] لما مفيش حاجة.
   final Widget? above;
 
@@ -241,6 +250,8 @@ class BottomNavBar extends StatefulWidget {
     required this.selectedIndex,
     required this.tabs,
     required this.onTabSelected,
+    this.onTabReselected,
+    this.onTabLongPress,
     this.above,
   });
 
@@ -297,7 +308,19 @@ class _BottomNavBarState extends State<BottomNavBar> {
           final cell = w / n;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _pick(d.localPosition.dx, w, rtl),
+            onTapUp: (d) {
+              final i = _indexAt(d.localPosition.dx, w, rtl);
+              if (i == selectedIndex) {
+                widget.onTabReselected?.call(i);
+              } else {
+                _pick(d.localPosition.dx, w, rtl);
+              }
+            },
+            onLongPressStart: (d) {
+              if (widget.onTabLongPress == null) return;
+              HapticFeedback.mediumImpact();
+              widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
+            },
             onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
             onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
             child: SizedBox(
@@ -368,13 +391,29 @@ class _TabCell extends StatelessWidget {
               : Colors.transparent,
           borderRadius: BorderRadius.circular(15),
         ),
-        child: AnimatedScale(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutBack,
-          scale: selected ? 1.08 : 1,
-          child: IconTheme(
-              data: IconThemeData(color: color, size: 24), child: tab.icon),
-        ),
+        child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          AnimatedScale(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            scale: selected ? 1.08 : 1,
+            child: IconTheme(
+                data: IconThemeData(color: color, size: 24), child: tab.icon),
+          ),
+          if (tab.badge)
+            PositionedDirectional(
+              end: 10,
+              top: 1,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.card, width: 1.5),
+                ),
+              ),
+            ),
+        ]),
       ),
       const SizedBox(height: 3),
       AnimatedDefaultTextStyle(

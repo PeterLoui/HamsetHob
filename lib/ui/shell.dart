@@ -245,6 +245,10 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
+  // التبويبات اللي اتفتحت بتفضل محفوظة (سكرول وحالة) بدل ما تتبني من الأول كل مرة
+  final _built = <int>{0};
+  final _scrolls = List.generate(4, (_) => ScrollController());
+  bool _dockShown = true;
   bool _intro = !AppSettings.instance.introSeen;
   bool _splash = true;
   DateTime? _lastBack;
@@ -253,12 +257,120 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Timer? _dayTicker;
   DailyVerse? _lastVerse;
 
-  static const _tabs = [
-    NavTab(label: 'الرئيسية', icon: AppIconView(AppIcon.home)),
-    NavTab(label: 'الكتاب', icon: AppIconView(AppIcon.bible)),
-    NavTab(label: 'القراءات', icon: AppIconView(AppIcon.readings)),
-    NavTab(label: 'دراسة', icon: AppIconView(AppIcon.study)),
-  ];
+  String get _todayKey => '${_today.year}-${_today.month}-${_today.day}';
+
+  List<NavTab> get _tabs => [
+        const NavTab(label: 'الرئيسية', icon: AppIconView(AppIcon.home)),
+        const NavTab(label: 'الكتاب', icon: AppIconView(AppIcon.bible)),
+        NavTab(
+            label: 'القراءات',
+            icon: const AppIconView(AppIcon.readings),
+            badge: _tab != 2 && AppSettings.instance.readingsSeen != _todayKey),
+        NavTab(
+            label: 'دراسة',
+            icon: const AppIconView(AppIcon.study),
+            badge: (MemoryStore.instance?.due().length ?? 0) > 0),
+      ];
+
+  void _go(int i) {
+    setState(() {
+      _tab = i;
+      _built.add(i);
+      _dockShown = true;
+    });
+    if (i == 2) AppSettings.instance.readingsSeen = _todayKey;
+  }
+
+  /// الضغط على التبويب المفتوح تاني: يرجع لأول الصفحة.
+  void _toTop(int i) {
+    final c = _scrolls[i];
+    if (c.hasClients && c.offset > 0) {
+      c.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    }
+    if (!_dockShown) setState(() => _dockShown = true);
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      final px = n.metrics.pixels;
+      if (px <= 40 && !_dockShown) {
+        setState(() => _dockShown = true);
+      } else if (d > 4 && px > 90 && _dockShown) {
+        setState(() => _dockShown = false);
+      } else if (d < -4 && !_dockShown) {
+        setState(() => _dockShown = true);
+      }
+    }
+    return false;
+  }
+
+  void _shortcuts(int i) {
+    final items = <(IconData, String, SubScreen)>[
+      ...switch (i) {
+        0 => [
+            (Icons.self_improvement_outlined, 'الصلوات', const PrayersOverlay()),
+            (Icons.radio_outlined, 'الراديو والعظات', const RadioOverlay()),
+            (Icons.edit_note_outlined, 'يومياتي', const JournalOverlay()),
+            (Icons.event_outlined, 'التقويم', const CalendarOverlay()),
+          ],
+        1 => [
+            if (BibleMarks.instance.lastRead != null)
+              (Icons.bookmark_outline, 'كمّل من آخر مكان', ChapterOverlay(BibleMarks.instance.lastRead!)),
+            (Icons.search, 'بحث في الكتاب', const SearchOverlay()),
+            (Icons.favorite_border, 'المفضلة', const FavoritesOverlay()),
+            (Icons.menu_book_outlined, 'خطط القراءة', const ReadingPlansOverlay()),
+          ],
+        2 => [
+            (Icons.auto_stories_outlined, 'سنكسار النهارده', SynaxariumOverlay(_today)),
+            (Icons.calendar_month_outlined, 'تصفّح السنكسار', const SynaxariumBrowseOverlay()),
+          ],
+        _ => [
+            (Icons.map_outlined, 'خريطة الكتاب', const BibleMapOverlay()),
+            (Icons.psychology_outlined, 'حفظ الآيات', const MemoryOverlay()),
+            (Icons.volunteer_activism_outlined, 'محتاج إيه النهارده', const NeedsOverlay()),
+          ],
+      },
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final c = ctx.colors;
+        return SafeArea(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: c.hairline),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('اختصارات ${_tabs[i].label}',
+                      style: TextStyle(color: c.textFaint, fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ),
+              for (final it in items)
+                ListTile(
+                  leading: Icon(it.$1, color: c.accent),
+                  title: Text(it.$2, style: TextStyle(color: c.text, fontSize: 16)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _open(it.$3);
+                  },
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -348,10 +460,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     AppSettings.instance.removeListener(_onSettings);
     WidgetsBinding.instance.removeObserver(this);
     _dayTicker?.cancel();
+    for (final c in _scrolls) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  void _open(SubScreen o) => setState(() => _overlays.add(o));
+  void _open(SubScreen o) => setState(() {
+        _overlays.add(o);
+        _dockShown = true;
+      });
   void _back() => setState(() => _overlays.removeLast());
 
   Future<void> _openChapterCommentary(int bibleBook, int chapter) async {
@@ -377,12 +495,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     );
   }
 
-  Widget _tabBody() => switch (_tab) {
+  Widget _tabBody(int tab) => switch (tab) {
         0 => HomeScreen(
             today: _today,
             onOpenChapter: (r) => _open(ChapterOverlay(r)),
             onOpenSynaxarium: () => _open(SynaxariumOverlay(_today)),
-            onOpenReadings: () => setState(() => _tab = 2),
+            onOpenReadings: () => _go(2),
             onOpenFavorites: () => _open(const FavoritesOverlay()),
             onOpenRadio: () => _open(const RadioOverlay()),
             onOpenMeditation: (m) => _open(MeditationOverlay(m)),
@@ -400,7 +518,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenNeeds: () => _open(const NeedsOverlay()),
           ),
         1 => BibleScreen(onOpenChapter: (r) => _open(ChapterOverlay(r))),
-        2 => KeepAwake(child: ReadingsScreen(today: _today, onOpenSynaxarium: (d) => _open(SynaxariumOverlay(d)))),
+        2 => KeepAwake(active: _tab == 2 && _overlays.isEmpty, child: ReadingsScreen(today: _today, onOpenSynaxarium: (d) => _open(SynaxariumOverlay(d)))),
         _ => StudyScreen(
             onOpenBook: (b) => _open(StudyBookOverlay(b)),
             onOpenDoc: (d, i, b) => _open(StudyReaderOverlay(d, i, b)),
@@ -519,7 +637,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onBack: _back,
             onOpenReadings: () {
               _overlays.clear();
-              setState(() => _tab = 2);
+              _go(2);
             },
             onOpenHolyWeek: () => _open(const HolyWeekOverlay()),
             onOpenVerse: () {
@@ -534,7 +652,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenTasbeha: () => _open(const TasbehaOverlay()),
             onOpenReadings: () {
               _overlays.clear();
-              setState(() => _tab = 2);
+              _go(2);
             },
             onOpenProphecy: () {
               final s = NativitySeason.of(_today);
@@ -585,7 +703,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         } else if (_overlays.isNotEmpty) {
           _back();
         } else if (_tab != 0) {
-          setState(() => _tab = 0);
+          _go(0);
         } else {
           final now = DateTime.now();
           if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
@@ -616,19 +734,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               data: MediaQuery.of(context).copyWith(
                 padding: MediaQuery.paddingOf(context).copyWith(top: MediaQuery.paddingOf(context).top + StatusBarFade.fade),
               ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: top != null
-                    ? KeyedSubtree(key: ValueKey(top), child: _overlayBody(top))
-                    : ListenableBuilder(
-                        key: ValueKey('tab$_tab'),
+              child: Stack(children: [
+                // التبويبات فاضلة في الشجرة حتى لو صفحة فرعية فوقها، فمكان السكرول والحالة مايضيعوش
+                Positioned.fill(
+                  child: Offstage(
+                    offstage: top != null,
+                    child: TickerMode(
+                      enabled: top == null,
+                      child: ListenableBuilder(
                         listenable: RadioPlayer.instance,
                         builder: (context, _) {
                           final p = RadioPlayer.instance;
                           final mini = DockPlayer.visible(p) ? DockPlayer.height : 0.0;
-                          return Padding(
+                          return AnimatedPadding(
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOutCubic,
                             // المحتوى بيدخل شوية تحت الكبسولة العائمة (التلاشي بيغطي الحافة)، فمفيش فراغ كبير فوقها
-                            padding: EdgeInsets.only(bottom: barArea + mini - 8),
+                            padding: EdgeInsets.only(bottom: _dockShown ? barArea + mini - 8 : safeBottom),
                             child: ShaderMask(
                               // تلاشي الحافة السفلية للمحتوى
                               shaderCallback: (r) => const LinearGradient(
@@ -638,12 +760,34 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                                 stops: [0, .96, 1],
                               ).createShader(r),
                               blendMode: BlendMode.dstIn,
-                              child: _tabBody(),
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: _onScroll,
+                                child: IndexedStack(index: _tab, children: [
+                                  for (var i = 0; i < 4; i++)
+                                    _built.contains(i)
+                                        ? TickerMode(
+                                            enabled: i == _tab,
+                                            child: PrimaryScrollController(controller: _scrolls[i], child: _tabBody(i)),
+                                          )
+                                        : const SizedBox.shrink(),
+                                ]),
+                              ),
                             ),
                           );
                         },
                       ),
-              ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: top != null
+                        ? KeyedSubtree(key: ValueKey(top), child: _overlayBody(top))
+                        : const SizedBox.shrink(key: ValueKey('none')),
+                  ),
+                ),
+              ]),
             ),
             ),
           ),
@@ -676,12 +820,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               left: 0,
               right: 0,
               bottom: 0,
-              child: BottomNavBar(
+              child: AnimatedSlide(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                offset: _dockShown ? Offset.zero : const Offset(0, 1),
+                child: BottomNavBar(
                 selectedIndex: _tab,
                 tabs: _tabs,
                 above: DockPlayer(onOpen: () => _open(const RadioOverlay())),
-                onTabSelected: (i) => setState(() => _tab = i),
-              ),
+                onTabSelected: _go,
+                onTabReselected: _toTop,
+                onTabLongPress: _shortcuts,
+              )),
             ),
           ],
           if (_intro)
