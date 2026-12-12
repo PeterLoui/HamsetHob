@@ -1,22 +1,55 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:flutter/services.dart';
 
 import '../core/coptic.dart';
 import '../data/bible.dart';
+import '../data/meditations.dart';
+import '../data/prayers.dart';
+import '../data/reminders.dart';
+import '../data/updater.dart';
 import '../data/store.dart';
+import '../data/tasbeha.dart';
 import '../native/native_bridge.dart';
-import '../native/widget_glass.dart';
 import '../audio/radio_player.dart';
 import 'glass.dart';
 import 'icons.dart';
 import 'screens/bible.dart';
+import 'screens/books.dart';
+import '../data/books.dart';
 import 'screens/calendar.dart';
 import 'screens/home.dart';
+import 'screens/meditation.dart';
+import 'screens/prayers.dart';
+import 'screens/stations.dart';
+import 'pinch_zoom.dart';
+import 'update_dialog.dart';
+import 'screens/journal.dart';
+import 'snow.dart';
+import 'splash.dart';
 import 'screens/more.dart';
+import 'screens/year_summary.dart';
 import 'screens/radio.dart';
+import 'screens/reading_plans.dart';
 import 'screens/readings.dart';
+import 'screens/tasbeha.dart';
+import 'screens/study.dart';
+import 'screens/nativity.dart';
+import 'screens/lent.dart';
+import 'screens/memory.dart';
+import 'screens/search.dart';
+import 'bible_map.dart';
+import 'intro.dart';
+import 'theme.dart';
+import 'keep_awake.dart';
+import 'screens/needs.dart';
+import '../data/needs.dart';
+import '../data/memory.dart';
+import '../core/season.dart';
+import '../data/study.dart';
+import '../data/quiz.dart';
+import '../data/reading_plans.dart';
 
 /// شاشات فرعية تُفتح فوق التبويبات.
 sealed class SubScreen {
@@ -26,6 +59,10 @@ sealed class SubScreen {
 class ChapterOverlay extends SubScreen {
   const ChapterOverlay(this.ref);
   final VerseRef ref;
+}
+
+class SynaxariumBrowseOverlay extends SubScreen {
+  const SynaxariumBrowseOverlay();
 }
 
 class SynaxariumOverlay extends SubScreen {
@@ -41,6 +78,164 @@ class RadioOverlay extends SubScreen {
   const RadioOverlay();
 }
 
+class MeditationOverlay extends SubScreen {
+  const MeditationOverlay(this.meditation);
+  final Meditation meditation;
+}
+
+class PrayersOverlay extends SubScreen {
+  const PrayersOverlay();
+}
+
+class AgpeyaPrayerOverlay extends SubScreen {
+  const AgpeyaPrayerOverlay(this.prayer);
+  final Prayer prayer;
+}
+
+class LiturgyOverlay extends SubScreen {
+  const LiturgyOverlay(this.liturgy);
+  final Liturgy liturgy;
+}
+
+class LiturgyPartOverlay extends SubScreen {
+  const LiturgyPartOverlay(this.liturgy, this.parts, this.index);
+  final Liturgy liturgy;
+  final List<LiturgyPart> parts;
+  final int index;
+}
+
+class StationsOverlay extends SubScreen {
+  const StationsOverlay();
+}
+
+class BooksOverlay extends SubScreen {
+  const BooksOverlay();
+}
+
+class BookCategoryOverlay extends SubScreen {
+  const BookCategoryOverlay(this.category);
+  final BookCategory category;
+}
+
+class BookOverlay extends SubScreen {
+  const BookOverlay(this.book);
+  final LibraryBook book;
+}
+
+class BookReaderOverlay extends SubScreen {
+  const BookReaderOverlay(this.book);
+  final LibraryBook book;
+}
+
+class ReadingPlansOverlay extends SubScreen {
+  const ReadingPlansOverlay();
+}
+
+class ReadingPlanOverlay extends SubScreen {
+  const ReadingPlanOverlay(this.plan);
+  final ReadingPlan plan;
+}
+
+class SearchOverlay extends SubScreen {
+  const SearchOverlay([this.query = '']);
+  final String query;
+}
+
+class BibleMapOverlay extends SubScreen {
+  const BibleMapOverlay();
+}
+
+class SettingsOverlay extends SubScreen {
+  const SettingsOverlay();
+}
+
+class CalendarOverlay extends SubScreen {
+  const CalendarOverlay();
+}
+
+class JournalOverlay extends SubScreen {
+  const JournalOverlay();
+}
+
+class YearSummaryOverlay extends SubScreen {
+  const YearSummaryOverlay();
+}
+
+class NeedsOverlay extends SubScreen {
+  const NeedsOverlay();
+}
+
+class NeedOverlay extends SubScreen {
+  const NeedOverlay(this.need);
+  final Need need;
+}
+
+class MemoryOverlay extends SubScreen {
+  const MemoryOverlay();
+}
+
+class MemoryReviewOverlay extends SubScreen {
+  const MemoryReviewOverlay(this.queue);
+  final List<MemoryVerse> queue;
+}
+
+class LentOverlay extends SubScreen {
+  const LentOverlay();
+}
+
+class HolyWeekOverlay extends SubScreen {
+  const HolyWeekOverlay();
+}
+
+class NativityOverlay extends SubScreen {
+  const NativityOverlay();
+}
+
+class StudyBookOverlay extends SubScreen {
+  const StudyBookOverlay(this.book);
+  final StudyBook book;
+}
+
+class StudyGuideOverlay extends SubScreen {
+  const StudyGuideOverlay(this.guide);
+  final StudyGuide guide;
+}
+
+class StudyReaderOverlay extends SubScreen {
+  const StudyReaderOverlay(this.docs, this.index, this.book);
+  final List<StudyDoc> docs;
+  final int index;
+  final StudyBook? book;
+}
+
+class QuizSessionOverlay extends SubScreen {
+  const QuizSessionOverlay(this.title, this.questions);
+  final String title;
+  final List<QuizQuestion> questions;
+}
+
+class TasbehaOverlay extends SubScreen {
+  const TasbehaOverlay();
+}
+
+class TasbehaBookOverlay extends SubScreen {
+  const TasbehaBookOverlay(this.book);
+  final TasbehaBook book;
+}
+
+class TasbehaDayOverlay extends SubScreen {
+  const TasbehaDayOverlay(this.book, this.day);
+  final TasbehaBook book;
+  final TasbehaDay day;
+}
+
+class TasbehaReaderOverlay extends SubScreen {
+  const TasbehaReaderOverlay(this.book, this.day, this.index);
+  final TasbehaBook book;
+  final TasbehaDay day;
+  final int index;
+}
+
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.onThemeChanged});
   final VoidCallback onThemeChanged;
@@ -49,51 +244,242 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
+  // التبويبات اللي اتفتحت بتفضل محفوظة (سكرول وحالة) بدل ما تتبني من الأول كل مرة
+  final _built = <int>{0};
+  final _scrolls = List.generate(4, (_) => ScrollController());
+  bool _dockShown = true;
+  bool _intro = !AppSettings.instance.introSeen;
+  bool _splash = true;
+  DateTime? _lastBack;
   final _overlays = <SubScreen>[];
   DateTime _today = DateTime.now();
-  Timer? _midnight;
+  Timer? _dayTicker;
   DailyVerse? _lastVerse;
 
-  static const _tabs = [
-    LiquidGlassTab(label: 'الرئيسية', icon: AppIconView(AppIcon.home)),
-    LiquidGlassTab(label: 'الكتاب', icon: AppIconView(AppIcon.bible)),
-    LiquidGlassTab(label: 'القراءات', icon: AppIconView(AppIcon.readings)),
-    LiquidGlassTab(label: 'النتيجة', icon: AppIconView(AppIcon.calendar)),
-    LiquidGlassTab(label: 'المزيد', icon: AppIconView(AppIcon.more)),
-  ];
+  String get _todayKey => '${_today.year}-${_today.month}-${_today.day}';
+
+  List<NavTab> get _tabs => [
+        const NavTab(label: 'الرئيسية', icon: AppIconView(AppIcon.home)),
+        const NavTab(label: 'الكتاب', icon: AppIconView(AppIcon.bible)),
+        NavTab(
+            label: 'القراءات',
+            icon: const AppIconView(AppIcon.readings),
+            badge: _tab != 2 && AppSettings.instance.readingsSeen != _todayKey),
+        NavTab(
+            label: 'دراسة',
+            icon: const AppIconView(AppIcon.study),
+            badge: (MemoryStore.instance?.due().length ?? 0) > 0),
+      ];
+
+  void _go(int i) {
+    setState(() {
+      _tab = i;
+      _built.add(i);
+      _dockShown = true;
+    });
+    if (i == 2) AppSettings.instance.readingsSeen = _todayKey;
+  }
+
+  /// الضغط على التبويب المفتوح تاني: يرجع لأول الصفحة.
+  void _toTop(int i) {
+    final c = _scrolls[i];
+    if (c.hasClients && c.offset > 0) {
+      c.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    }
+    if (!_dockShown) setState(() => _dockShown = true);
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      final px = n.metrics.pixels;
+      if (px <= 40 && !_dockShown) {
+        setState(() => _dockShown = true);
+      } else if (d > 4 && px > 90 && _dockShown) {
+        setState(() => _dockShown = false);
+      } else if (d < -4 && !_dockShown) {
+        setState(() => _dockShown = true);
+      }
+    }
+    return false;
+  }
+
+  void _shortcuts(int i) {
+    final items = <(IconData, String, SubScreen)>[
+      ...switch (i) {
+        0 => [
+            (Icons.self_improvement_outlined, 'الصلوات', const PrayersOverlay()),
+            (Icons.radio_outlined, 'الراديو والعظات', const RadioOverlay()),
+            (Icons.edit_note_outlined, 'يومياتي', const JournalOverlay()),
+            (Icons.event_outlined, 'التقويم', const CalendarOverlay()),
+          ],
+        1 => [
+            if (BibleMarks.instance.lastRead != null)
+              (Icons.bookmark_outline, 'كمّل من آخر مكان', ChapterOverlay(BibleMarks.instance.lastRead!)),
+            (Icons.search, 'بحث في الكتاب', const SearchOverlay()),
+            (Icons.favorite_border, 'المفضلة', const FavoritesOverlay()),
+            (Icons.menu_book_outlined, 'خطط القراءة', const ReadingPlansOverlay()),
+          ],
+        2 => [
+            (Icons.auto_stories_outlined, 'سنكسار النهارده', SynaxariumOverlay(_today)),
+            (Icons.calendar_month_outlined, 'تصفّح السنكسار', const SynaxariumBrowseOverlay()),
+          ],
+        _ => [
+            (Icons.map_outlined, 'خريطة الكتاب', const BibleMapOverlay()),
+            (Icons.psychology_outlined, 'حفظ الآيات', const MemoryOverlay()),
+            (Icons.volunteer_activism_outlined, 'محتاج إيه النهارده', const NeedsOverlay()),
+          ],
+      },
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final c = ctx.colors;
+        return SafeArea(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: c.hairline),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('اختصارات ${_tabs[i].label}',
+                      style: TextStyle(color: c.textFaint, fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ),
+              for (final it in items)
+                ListTile(
+                  leading: Icon(it.$1, color: c.accent),
+                  title: Text(it.$2, style: TextStyle(color: c.text, fontSize: 16)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _open(it.$3);
+                  },
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _scheduleMidnight();
+    WidgetsBinding.instance.addObserver(this);
+    AppSettings.instance.addListener(_onSettings);
+    // مؤقّت واحد لنص الليل مابيشتغلش والتطبيق في الخلفية أو الموبايل نايم، فاليوم كان بيفضل زي ما هو.
+    // بنقارن التاريخ كل شوية، وكمان أول ما التطبيق يرجع للواجهة.
+    _dayTicker = Timer.periodic(const Duration(seconds: 20), (_) => _checkDay());
     NativeBridge.onLaunchRef((ref) => _open(ChapterOverlay(ref)));
+    // زرار التشغيل في ويدجت الإذاعة
+    NativeBridge.onResumeRadio = RadioPlayer.instance.resumeLast;
+    NativeBridge.takeResume().then((yes) {
+      if (yes) RadioPlayer.instance.resumeLast();
+    });
     NativeBridge.takeLaunchRef().then((ref) {
       if (ref != null) _open(ChapterOverlay(ref));
     });
+    // إشعار تذكير الصلاة بيفتح الصلاة نفسها
+    NativeBridge.onOpenPrayer = _openPrayerById;
+    NativeBridge.takeLaunchPrayer().then((id) {
+      if (id != null) _openPrayerById(id);
+    });
     final s = AppSettings.instance;
     NativeBridge.scheduleMorning(s.morningEnabled, s.morningMinutes);
-  }
-
-  void _scheduleMidnight() {
-    final now = DateTime.now();
-    final next = DateTime(now.year, now.month, now.day + 1, 0, 0, 1);
-    _midnight = Timer(next.difference(now), () {
-      setState(() => _today = DateTime.now());
-      widget.onThemeChanged(); // الموسم قد يتغير
-      _scheduleMidnight();
+    Reminders.sync();
+    // تحديث من GitHub: فحص عند فتح التطبيق، وإشعار «نسخة جديدة» بيفتح نفس الشاشة
+    NativeBridge.onOpenUpdate = () => _checkUpdate(force: true);
+    NativeBridge.takeLaunchUpdate().then((yes) {
+      if (yes) _checkUpdate(force: true);
+    });
+    Updater.instance.init().then((_) {
+      // أول ما يتفتح التطبيق: لو فيه نسخة جديدة يسأل «تحديث الآن» ولا «لاحقاً»، وبيسأل تاني في كل فتحة لحد ما يتحدّث
+      if (s.autoUpdate) _checkUpdate(force: true);
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkDay();
+      if (RadioPlayer.instance.isPlaying) RadioPlayer.instance.refreshNotificationState(); // ممكن يكون فعّلها من الإعدادات
+    } else {
+      RadioPlayer.instance.saveNow(); // مكان العظة يتحفظ لو التطبيق اتقفل
+    }
+  }
+
+  bool _updateShowing = false;
+
+  /// يفحص GitHub ويعرض شاشة التحديث لو فيه نسخة أحدث. بعد «لاحقاً» مابيعرضهاش تاني في فتح التطبيق
+  /// (لكن [force]، من الإشعار أو الإعدادات، بيعرضها).
+  Future<void> _checkUpdate({bool force = false}) async {
+    final u = await Updater.instance.check(force: force);
+    if (u == null || !mounted || _updateShowing) return;
+    if (!force && await Updater.instance.dismissedBuild(u.build)) return;
+    if (!mounted) return;
+    _updateShowing = true;
+    await showUpdateDialog(context, u);
+    _updateShowing = false;
+  }
+
+  Future<void> _openPrayerById(String id) async {
+    final agpeya = await AgpeyaRepository.instance.load();
+    final prayer = agpeya.hours.where((p) => p.id == id).firstOrNull;
+    if (prayer != null && mounted) _open(AgpeyaPrayerOverlay(prayer));
+  }
+
+  void _checkDay() {
+    final now = DateTime.now();
+    if (!mounted || dateOnly(now) == dateOnly(_today)) return;
+    setState(() => _today = now);
+    Reminders.sync(); // نافذة الأعياد القادمة بتتحرك مع اليوم
+  }
+
+  double _scale = AppSettings.instance.readingScale;
+
+  /// حجم الخط اتغيّر (بالقرص أو من الخيارات): الشاشات بتقراه وقت الرسم، فنعيد بناء المحتوى.
+  void _onSettings() {
+    final s = AppSettings.instance.readingScale;
+    if (s == _scale) return;
+    _scale = s;
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
-    _midnight?.cancel();
+    AppSettings.instance.removeListener(_onSettings);
+    WidgetsBinding.instance.removeObserver(this);
+    _dayTicker?.cancel();
+    for (final c in _scrolls) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  void _open(SubScreen o) => setState(() => _overlays.add(o));
+  void _open(SubScreen o) => setState(() {
+        _overlays.add(o);
+        _dockShown = true;
+      });
   void _back() => setState(() => _overlays.removeLast());
+
+  Future<void> _openChapterCommentary(int bibleBook, int chapter) async {
+    final cat = await StudyCatalog.load();
+    final book = cat.books.where((b) => b.bibleNumber == bibleBook).firstOrNull;
+    if (book == null || !mounted) return;
+    final docs = [if (book.intro != null) cat.intro(book), for (var i = 1; i <= book.chapters; i++) cat.chapter(book, i)];
+    _open(StudyReaderOverlay(docs, (book.intro != null ? 1 : 0) + chapter - 1, book));
+  }
 
   /// تحديث الويدجتس وإشعار القفل برسالة اليوم نفسها.
   void _syncWidgets([DailyVerse? v]) {
@@ -110,33 +496,192 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  Widget _tabBody() => switch (_tab) {
+  Widget _tabBody(int tab) => switch (tab) {
         0 => HomeScreen(
             today: _today,
             onOpenChapter: (r) => _open(ChapterOverlay(r)),
             onOpenSynaxarium: () => _open(SynaxariumOverlay(_today)),
-            onOpenReadings: () => setState(() => _tab = 2),
+            onOpenReadings: () => _go(2),
             onOpenFavorites: () => _open(const FavoritesOverlay()),
             onOpenRadio: () => _open(const RadioOverlay()),
+            onOpenMeditation: (m) => _open(MeditationOverlay(m)),
+            onOpenPrayers: () => _open(const PrayersOverlay()),
+            onOpenStations: () => _open(const StationsOverlay()),
+            onOpenBooks: () => _open(const BooksOverlay()),
+            onOpenTasbeha: () => _open(const TasbehaOverlay()),
+            onOpenCalendar: () => _open(const CalendarOverlay()),
+            onOpenJournal: () => _open(const JournalOverlay()),
             onVerseLoaded: _syncWidgets,
+            onOpenNativity: () => _open(const NativityOverlay()),
+            onOpenLent: () => _open(const LentOverlay()),
+            onOpenMemory: () => _open(const MemoryOverlay()),
+            onOpenSearch: () => _open(const SearchOverlay()),
+            onOpenNeeds: () => _open(const NeedsOverlay()),
           ),
         1 => BibleScreen(onOpenChapter: (r) => _open(ChapterOverlay(r))),
-        2 => ReadingsScreen(today: _today, onOpenSynaxarium: (d) => _open(SynaxariumOverlay(d))),
-        3 => CalendarScreen(today: _today),
-        _ => MoreScreen(
+        2 => KeepAwake(active: _tab == 2 && _overlays.isEmpty, child: ReadingsScreen(today: _today, onOpenSynaxarium: (d) => _open(SynaxariumOverlay(d)))),
+        _ => StudyScreen(
+            onOpenBook: (b) => _open(StudyBookOverlay(b)),
+            onOpenDoc: (d, i, b) => _open(StudyReaderOverlay(d, i, b)),
+            onOpenGuide: (g) => _open(StudyGuideOverlay(g)),
+            onOpenQuiz: (t, q) => _open(QuizSessionOverlay(t, q)),
+            onOpenMap: () => _open(const BibleMapOverlay()),
+          ),
+      };
+
+  /// زرار الإعدادات العائم بيظهر في كل مكان إلا في الإعدادات نفسها وشاشات القراءة الكاملة.
+  bool _showGear(SubScreen? top) => switch (top) {
+        SettingsOverlay() ||
+        ChapterOverlay() ||
+        StudyReaderOverlay() ||
+        TasbehaReaderOverlay() ||
+        AgpeyaPrayerOverlay() ||
+        LiturgyPartOverlay() ||
+        BookReaderOverlay() ||
+        QuizSessionOverlay() ||
+        MemoryReviewOverlay() ||
+        BibleMapOverlay() =>
+          false,
+        _ => true,
+      };
+
+  Widget _overlayBody(SubScreen o) => switch (o) {
+        ChapterOverlay(:final ref) =>
+          KeepAwake(child: ChapterScreen(key: ValueKey(ref), start: ref, onBack: _back, onOpenCommentary: _openChapterCommentary)),
+        SynaxariumOverlay(:final date) => SynaxariumScreen(
+            start: date,
+            onBack: _back,
+            onBrowse: () => _open(const SynaxariumBrowseOverlay()),
+          ),
+        SynaxariumBrowseOverlay() => SynaxariumBrowseScreen(
+            today: _today,
+            onBack: _back,
+            onOpenDate: (d) {
+              _back();
+              _open(SynaxariumOverlay(d));
+            },
+          ),
+        FavoritesOverlay() => FavoritesScreen(onOpenChapter: (r) => _open(ChapterOverlay(r)), onBack: _back),
+        RadioOverlay() => RadioScreen(onBack: _back),
+        MeditationOverlay(:final meditation) => MeditationScreen(meditation: meditation, onBack: _back),
+        PrayersOverlay() => PrayersScreen(
+            onBack: _back,
+            onOpenPrayer: (p) => _open(AgpeyaPrayerOverlay(p)),
+            onOpenLiturgy: (l) => _open(LiturgyOverlay(l)),
+          ),
+        AgpeyaPrayerOverlay(:final prayer) => AgpeyaPrayerScreen(prayer: prayer, onBack: _back),
+        LiturgyOverlay(:final liturgy) => LiturgyScreen(
+            liturgy: liturgy,
+            onBack: _back,
+            onOpenPart: (parts, i) => _open(LiturgyPartOverlay(liturgy, parts, i)),
+          ),
+        LiturgyPartOverlay(:final liturgy, :final parts, :final index) =>
+          LiturgyPartScreen(liturgy: liturgy, parts: parts, index: index, onBack: _back),
+        StationsOverlay() => StationsScreen(onBack: _back),
+        BooksOverlay() => BooksScreen(
+            onBack: _back,
+            onOpenCategory: (cat) => _open(BookCategoryOverlay(cat)),
+            onOpenBook: (b) => _open(BookOverlay(b)),
+          ),
+        BookCategoryOverlay(:final category) =>
+          BookCategoryScreen(category: category, onBack: _back, onOpenBook: (b) => _open(BookOverlay(b))),
+        BookOverlay(:final book) => BookScreen(book: book, onBack: _back, onRead: () => _open(BookReaderOverlay(book))),
+        BookReaderOverlay(:final book) => BookReaderScreen(book: book, onBack: _back),
+        ReadingPlansOverlay() => ReadingPlansScreen(onBack: _back, onOpenPlan: (p) => _open(ReadingPlanOverlay(p))),
+        ReadingPlanOverlay(:final plan) =>
+          ReadingPlanScreen(plan: plan, onBack: _back, onOpenChapter: (ref) => _open(ChapterOverlay(ref))),
+        BibleMapOverlay() => BibleMapScreen(onBack: _back, onVerse: (r) => _open(ChapterOverlay(r)), onOpenCommentary: _openChapterCommentary),
+        SettingsOverlay() => MoreScreen(
+            onBack: _back,
+            onOpenIntro: () => setState(() => _intro = true),
             onOpenFavorites: () => _open(const FavoritesOverlay()),
+            onOpenJournal: () => _open(const JournalOverlay()),
+            onOpenSummary: () => _open(const YearSummaryOverlay()),
+            onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
             onSettingsChanged: () {
               widget.onThemeChanged();
               _syncWidgets();
             },
           ),
-      };
-
-  Widget _overlayBody(SubScreen o) => switch (o) {
-        ChapterOverlay(:final ref) => ChapterScreen(key: ValueKey(ref), start: ref, onBack: _back),
-        SynaxariumOverlay(:final date) => SynaxariumScreen(start: date, onBack: _back),
-        FavoritesOverlay() => FavoritesScreen(onOpenChapter: (r) => _open(ChapterOverlay(r)), onBack: _back),
-        RadioOverlay() => RadioScreen(onBack: _back),
+        CalendarOverlay() => CalendarScreen(today: _today, onBack: _back),
+        JournalOverlay() => JournalScreen(onBack: _back, onOpenRef: (r) => _open(ChapterOverlay(r))),
+        YearSummaryOverlay() => YearSummaryScreen(onBack: _back),
+        NeedsOverlay() => NeedsScreen(onBack: _back, onOpen: (n) => _open(NeedOverlay(n))),
+        NeedOverlay(:final need) => NeedScreen(
+            need: need,
+            onBack: _back,
+            onVerse: (r) => _open(ChapterOverlay(r)),
+            onPrayer: _openPrayerById,
+            onSermons: (q) => _open(SearchOverlay(q)),
+          ),
+        SearchOverlay(:final query) => SearchScreen(
+            initialQuery: query,
+            onBack: _back,
+            today: _today,
+            actions: SearchActions(
+              onVerse: (r) => _open(ChapterOverlay(r)),
+              onPrayer: (p) => _open(AgpeyaPrayerOverlay(p)),
+              onTasbeha: (h) => _open(TasbehaReaderOverlay(h.book, h.day, h.index)),
+              onFeast: (d) => _open(SynaxariumOverlay(d)),
+              onSermon: (sm) {
+                RadioPlayer.instance.play(sm);
+                _open(const RadioOverlay());
+              },
+              onStudyBook: (b) => _open(StudyBookOverlay(b)),
+              onQuestion: (q) => _open(QuizSessionOverlay('سؤال من نتيجة البحث', [q])),
+            ),
+          ),
+        MemoryOverlay() => MemoryScreen(onBack: _back, onReview: (q) => _open(MemoryReviewOverlay(q))),
+        MemoryReviewOverlay(:final queue) => MemoryReviewScreen(queue: queue, onBack: _back),
+        LentOverlay() => LentScreen(
+            today: _today,
+            onBack: _back,
+            onOpenReadings: () {
+              _overlays.clear();
+              _go(2);
+            },
+            onOpenHolyWeek: () => _open(const HolyWeekOverlay()),
+            onOpenVerse: () {
+              final v = LentSeason.verseFor(LentSeason.of(_today));
+              if (v != null) _open(ChapterOverlay(v));
+            },
+          ),
+        HolyWeekOverlay() => HolyWeekScreen(today: _today, onBack: _back),
+        NativityOverlay() => NativityScreen(
+            today: _today,
+            onBack: _back,
+            onOpenTasbeha: () => _open(const TasbehaOverlay()),
+            onOpenReadings: () {
+              _overlays.clear();
+              _go(2);
+            },
+            onOpenProphecy: () {
+              final s = NativitySeason.of(_today);
+              if (s.inFast) _open(ChapterOverlay(NativitySeason.verseForDay(s.dayOfFast)));
+            },
+          ),
+        StudyBookOverlay(:final book) => StudyBookScreen(
+            book: book,
+            onBack: _back,
+            onOpenDoc: (d, i, b) => _open(StudyReaderOverlay(d, i, b)),
+            onOpenQuiz: (t, q) => _open(QuizSessionOverlay(t, q)),
+          ),
+        StudyGuideOverlay(:final guide) =>
+          StudyGuideScreen(guide: guide, onBack: _back, onOpenDoc: (d, i, b) => _open(StudyReaderOverlay(d, i, b))),
+        StudyReaderOverlay(:final docs, :final index, :final book) =>
+          KeepAwake(child: StudyReaderScreen(docs: docs, index: index, book: book, onBack: _back)),
+        QuizSessionOverlay(:final title, :final questions) => QuizSessionScreen(title: title, questions: questions, onBack: _back),
+        TasbehaOverlay() => TasbehaScreen(
+            onBack: _back,
+            onOpenBook: (b) => _open(TasbehaBookOverlay(b)),
+            onRead: (b, d, i) => _open(TasbehaReaderOverlay(b, d, i)),
+          ),
+        TasbehaBookOverlay(:final book) =>
+          TasbehaBookScreen(book: book, onBack: _back, onOpenDay: (d) => _open(TasbehaDayOverlay(book, d))),
+        TasbehaDayOverlay(:final book, :final day) => TasbehaDayScreen(
+            book: book, day: day, onBack: _back, onOpenPiece: (i) => _open(TasbehaReaderOverlay(book, day, i))),
+        TasbehaReaderOverlay(:final book, :final day, :final index) =>
+          TasbehaReaderScreen(book: book, day: day, index: index, onBack: _back),
       };
 
   @override
@@ -144,73 +689,191 @@ class _ShellState extends State<Shell> {
     final top = _overlays.isEmpty ? null : _overlays.last;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     // مساحة الشريط السفلي: المحتوى ينتهي فوقه ولا يظهر شيء خلفه
-    final barArea = 64 + 20 + safeBottom + 8;
+    final barArea = bottomBarHeight(context) + safeBottom;
 
     return PopScope(
-      canPop: _overlays.isEmpty && _tab == 0,
+      // الرجوع: صفحة فرعية → اللي قبلها، تبويب تاني → الرئيسية، والرئيسية → ضغطتين للخروج
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_overlays.isNotEmpty) {
+        if (_splash) {
+          setState(() => _splash = false);
+        } else if (_intro) {
+          setState(() => _intro = false);
+          AppSettings.instance.introSeen = true;
+        } else if (_overlays.isNotEmpty) {
           _back();
+        } else if (_tab != 0) {
+          _go(0);
         } else {
-          setState(() => _tab = 0);
+          final now = DateTime.now();
+          if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {
+            SystemNavigator.pop();
+            return;
+          }
+          _lastBack = now;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: const Text('اضغط رجوع مرة تانية للخروج', textAlign: TextAlign.center),
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+              margin: EdgeInsets.fromLTRB(60, 0, 60, barArea + 20),
+            ));
         }
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(children: [
-          // سطح زجاج الويدجتس يُرسم هنا خلف الخلفية ثم يُلتقط صورةً
-          const Positioned(left: 0, top: 0, child: WidgetGlassCapture()),
           const Positioned.fill(child: Wallpaper()),
           Positioned.fill(
-            child: AdaptiveLiquidGlassLayer(
-              settings: glassSettings,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: top != null
-                    ? KeyedSubtree(key: ValueKey(top), child: _overlayBody(top))
-                    : ListenableBuilder(
-                        key: ValueKey('tab$_tab'),
+            // المحتوى بيبدأ تحت منطقة التلاشي، فالتغبيش يلمس بس اللي بيطلع لفوق وأنت بتعمل سكرول
+            // قرص بإصبعين يكبّر ويصغّر خط القراءة في كل الشاشات
+            child: PinchZoom(
+              enabled: top is! BibleMapOverlay,
+              child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: MediaQuery.paddingOf(context).copyWith(top: MediaQuery.paddingOf(context).top + StatusBarFade.fade),
+              ),
+              child: Stack(children: [
+                // التبويبات فاضلة في الشجرة حتى لو صفحة فرعية فوقها، فمكان السكرول والحالة مايضيعوش
+                Positioned.fill(
+                  child: Offstage(
+                    offstage: top != null,
+                    child: TickerMode(
+                      enabled: top == null,
+                      child: ListenableBuilder(
                         listenable: RadioPlayer.instance,
                         builder: (context, _) {
-                          final mini = RadioPlayer.instance.nowPlaying != null ? 68.0 : 0.0;
-                          return Padding(
-                            padding: EdgeInsets.only(bottom: barArea + mini),
+                          final p = RadioPlayer.instance;
+                          final mini = DockPlayer.visible(p) ? DockPlayer.height : 0.0;
+                          return AnimatedPadding(
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOutCubic,
+                            // المحتوى بيدخل شوية تحت الكبسولة العائمة (التلاشي بيغطي الحافة)، فمفيش فراغ كبير فوقها
+                            padding: EdgeInsets.only(bottom: _dockShown ? barArea + mini - 8 : safeBottom),
                             child: ShaderMask(
                               // تلاشي الحافة السفلية للمحتوى
                               shaderCallback: (r) => const LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                                 colors: [Colors.black, Colors.black, Colors.transparent],
-                                stops: [0, .95, 1],
+                                stops: [0, .96, 1],
                               ).createShader(r),
                               blendMode: BlendMode.dstIn,
-                              child: _tabBody(),
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: _onScroll,
+                                child: IndexedStack(index: _tab, children: [
+                                  for (var i = 0; i < 4; i++)
+                                    _built.contains(i)
+                                        ? TickerMode(
+                                            enabled: i == _tab,
+                                            child: PrimaryScrollController(controller: _scrolls[i], child: _tabBody(i)),
+                                          )
+                                        : const SizedBox.shrink(),
+                                ]),
+                              ),
                             ),
                           );
                         },
                       ),
-              ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: top != null
+                        ? KeyedSubtree(key: ValueKey(top), child: _overlayBody(top))
+                        : const SizedBox.shrink(key: ValueKey('none')),
+                  ),
+                ),
+              ]),
+            ),
             ),
           ),
+          // ثلج الشتا: في الرئيسية بس، وبيتجمع على حافة الشريط السفلي
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: RadioPlayer.instance,
+              builder: (context, _) {
+                final show = top == null &&
+                    _tab == 0 &&
+                    !_intro &&
+                    !_splash &&
+                    AppSettings.instance.snow &&
+                    SnowSeason.active(_today);
+                final mini = DockPlayer.visible(RadioPlayer.instance) ? DockPlayer.height : 0.0;
+                return Offstage(
+                  offstage: !show,
+                  child: TickerMode(
+                    enabled: show,
+                    child: SnowLayer(
+                      floor: _dockShown ? barArea + mini : safeBottom,
+                      dark: context.colors.isDark,
+                      active: show,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const Positioned(left: 0, right: 0, top: 0, child: StatusBarFade()),
+          // الإعدادات من أي شاشة: زرار عائم فوق الشمال (ما عدا شاشات القراءة الكاملة، عشان مايغطيش أدواتها)
+          if (!_intro && _showGear(top))
+            Positioned(
+              // نفس خط وحافة أزرار الرأس على اليمين (المحتوى بيبدأ تحت منطقة التلاشي وبهامش ٢٤)
+              left: 24,
+              top: MediaQuery.paddingOf(context).top + StatusBarFade.fade + 8,
+              child: Semantics(
+                button: true,
+                label: 'الإعدادات',
+                child: GestureDetector(
+                  onTap: () {
+                    SnowController.burst(Offset(44, MediaQuery.paddingOf(context).top + StatusBarFade.fade + 28));
+                    _open(const SettingsOverlay());
+                  },
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: context.colors.card.withValues(alpha: .9),
+                      border: Border.all(color: context.colors.hairline),
+                    ),
+                    child: Icon(Icons.settings_outlined, size: 21, color: context.colors.textSoft),
+                  ),
+                ),
+              ),
+            ),
           if (top == null) ...[
             Positioned(
               left: 0,
               right: 0,
-              bottom: barArea + 2,
-              child: MiniPlayer(onOpen: () => _open(const RadioOverlay())),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
               bottom: 0,
-              child: LiquidGlassBottomNavBar(
+              child: AnimatedSlide(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                offset: _dockShown ? Offset.zero : const Offset(0, 1),
+                child: BottomNavBar(
                 selectedIndex: _tab,
                 tabs: _tabs,
-                onTabSelected: (i) => setState(() => _tab = i),
-              ),
+                above: DockPlayer(onOpen: () => _open(const RadioOverlay())),
+                onTabSelected: _go,
+                onTabReselected: _toTop,
+                onTabLongPress: _shortcuts,
+                onTapAt: SnowController.burst,
+              )),
             ),
           ],
+          if (_intro)
+            Positioned.fill(
+              child: IntroScreen(onDone: () {
+                AppSettings.instance.introSeen = true;
+                setState(() => _intro = false);
+              }),
+            ),
+          if (_splash) Positioned.fill(child: StartupSplash(onDone: () => setState(() => _splash = false))),
         ]),
       ),
     );
