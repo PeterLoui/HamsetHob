@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/coptic.dart';
+import '../core/season.dart';
 import 'net.dart' show normalizeArabic;
 
 /// سطر من التسبحة: النص العربي، والقبطي مكتوب بحروف عربية لو موجود. أو ملاحظة طقسية (rubric).
@@ -144,6 +145,56 @@ class TasbehaLibrary {
     return null;
   }
 
+  TasbehaDay? _dayLike(TasbehaBook b, bool Function(TasbehaDay d) test) {
+    for (final d in b.days) {
+      if (test(d)) return d;
+    }
+    return b.days.isEmpty ? null : b.days.first;
+  }
+
+  /// تسبحة المناسبة: ليالي كيهك، والصوم الكبير والبصخة، وأعياد السنة. مافيش مناسبة = null.
+  TonightHymn? occasion(DateTime now) {
+    final c = CopticDate.fromGregorian(now);
+    TonightHymn? make(String id, String title, String sub, {bool Function(TasbehaDay d)? day}) {
+      final b = book(id);
+      if (b == null || b.days.isEmpty) return null;
+      final d = _dayLike(b, day ?? (x) => x.name.contains('سبحة'));
+      return d == null ? null : TonightHymn(b, d, title, sub);
+    }
+
+    final lent = LentSeason.of(now);
+    // أسبوع البصخة وسبت لعازر
+    if (lent.holyWeek || lent.lazarusSaturday) {
+      final names = LentSeason.holyDayNames[lent.offset] ?? 'البصخة';
+      final key = switch (lent.offset) {
+        -8 => 'لعازر',
+        -7 => 'الشعانين',
+        -3 => 'خميس العهد',
+        -2 => 'الجمعة العظيمة',
+        -1 => 'سبت النور',
+        _ => 'البصخة',
+      };
+      return make('holy-week', 'ألحان $names', 'أسبوع الآلام', day: (d) => d.name.contains(key));
+    }
+    // الأعياد (بالتاريخ القبطي)
+    final m = c.month, dd = c.day;
+    if (m == 4 && dd == 28) return make('nativity-paramone', 'برمون الميلاد', 'ألحان برمون عيد الميلاد');
+    if ((m == 4 && dd >= 29) || (m == 5 && dd <= 5)) return make('nativity', 'عيد الميلاد', 'ألحان العيد');
+    if (m == 4) {
+      return make('kiahk', 'تسبحة ليلة ${ar(dd)} كيهك', 'تسبحة نصف الليل الكيهكية', day: (d) => d.name.contains('نصف الليل'));
+    }
+    if (m == 5 && dd == 10) return make('theophany-paramone', 'برمون الغطاس', 'ألحان برمون عيد الغطاس');
+    if (m == 5 && dd >= 11 && dd <= 13) return make('theophany', 'عيد الغطاس', 'ألحان العيد');
+    if (m == 1 && dd == 1) return make('nairouz', 'عيد النيروز', 'ألحان رأس السنة القبطية');
+    if (m == 1 && dd >= 17 && dd <= 19) return make('feast-of-the-cross', 'عيد الصليب', 'ألحان العيد');
+    if (m == 7 && dd == 29) return make('annunciation', 'عيد البشارة', 'ألحان العيد');
+    if (lent.inLent) return make('great-lent', 'ألحان الصوم الكبير', 'الأسبوع: ${lent.weekName}');
+    if (lent.offset == 39) return make('ascension', 'عيد الصعود', 'ألحان العيد');
+    if (lent.offset >= 49 && lent.offset <= 51) return make('pentecost', 'عيد العنصرة', 'ألحان العيد');
+    if (lent.easterWeek || (lent.offset > 6 && lent.offset <= 49)) return make('resurrection', 'ألحان القيامة', 'الخماسين المقدسة');
+    return null;
+  }
+
   /// تسبحة الليلة: الكيهكية في شهر كيهك، والسنوية باقي السنة، ويوم الأسبوع النهارده.
   (TasbehaBook, TasbehaDay) tonight(DateTime now) {
     final kiahk = CopticDate.fromGregorian(now).month == 4;
@@ -154,6 +205,15 @@ class TasbehaLibrary {
     final b = book('annual') ?? books.first;
     return (b, b.days[b.days.length > now.weekday % 7 ? now.weekday % 7 : 0]); // الأحد = ٠
   }
+}
+
+/// تسبحة المناسبة النهارده: الكتاب واليوم اللي المفروض تتفتح، وعنوانها للزرار في الرئيسية.
+class TonightHymn {
+  const TonightHymn(this.book, this.day, this.title, this.subtitle);
+  final TasbehaBook book;
+  final TasbehaDay day;
+  final String title;
+  final String subtitle;
 }
 
 /// مكان القراءة الأخير، عشان «كمّل من حيث وقفت».

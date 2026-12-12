@@ -391,7 +391,7 @@ class QuickTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     final tiles = [
       (AppIcon.prayer, 'الصلوات', onPrayers),
-      (AppIcon.tasbeha, 'تسبحة', onTasbeha),
+      (AppIcon.tasbeha, 'الألحان', onTasbeha),
       (AppIcon.antenna, 'إذاعات', onStations),
       (AppIcon.books, 'الكتب', onBooks),
     ];

@@ -15,6 +15,7 @@ import '../saint_photo.dart';
 import '../season_widgets.dart';
 import '../../data/saint_images.dart';
 import '../../data/store.dart';
+import '../../data/tasbeha.dart';
 import '../../native/calendar_widget.dart';
 import '../../share/verse_image.dart';
 import '../fluid_light.dart';
@@ -41,6 +42,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenStations,
     required this.onOpenBooks,
     required this.onOpenTasbeha,
+    required this.onOpenTonight,
     required this.onVerseLoaded,
     required this.onOpenNativity,
     required this.onOpenLent,
@@ -56,6 +58,9 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenSynaxarium, onOpenReadings, onOpenFavorites, onOpenRadio;
   final ValueChanged<Meditation> onOpenMeditation;
   final VoidCallback onOpenPrayers, onOpenStations, onOpenBooks, onOpenTasbeha;
+
+  /// زرار تسبحة الليلة/المناسبة: بيفتح القارئ على أول لحن في اليوم.
+  final void Function(TasbehaBook book, TasbehaDay day) onOpenTonight;
   final ValueChanged<DailyVerse> onVerseLoaded;
   final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar, onOpenJournal;
 
@@ -253,6 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
           NativityCard(season: season, onTap: widget.onOpenNativity),
           const SizedBox(height: 4),
         ],
+        _TonightTasbeha(today: today, onOpen: widget.onOpenTonight),
         const _Ornament(),
         Text('رسالة اليوم', style: TextStyle(fontSize: 13, color: c.textFaint)),
         const SizedBox(height: 4),
@@ -784,6 +790,53 @@ class _SayingCard extends StatelessWidget {
           RoundAction(icon: Icon(Icons.refresh, color: c.textFaint, size: 20), onTap: onNext, tooltip: 'قول آخر'),
         ]),
       ]),
+    );
+  }
+}
+
+
+/// زرار تسبحة الليلة: بيظهر في ليالي كيهك والأصوام والأعياد وبياخدك مباشرة لأول لحن في اليوم.
+class _TonightTasbeha extends StatefulWidget {
+  const _TonightTasbeha({required this.today, required this.onOpen});
+  final DateTime today;
+  final void Function(TasbehaBook book, TasbehaDay day) onOpen;
+
+  @override
+  State<_TonightTasbeha> createState() => _TonightTasbehaState();
+}
+
+class _TonightTasbehaState extends State<_TonightTasbeha> {
+  final _lib = TasbehaRepository.instance.load();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return FutureBuilder<TasbehaLibrary>(
+      future: _lib,
+      builder: (context, snap) {
+        final t = snap.data?.occasion(widget.today);
+        if (t == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          child: GlassPanel(
+            radius: 14,
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            onTap: () => widget.onOpen(t.book, t.day),
+            child: Row(children: [
+              Icon(Icons.nights_stay_outlined, color: c.accent, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.text)),
+                  Text(t.subtitle, style: TextStyle(fontSize: 12, color: c.textSoft)),
+                ]),
+              ),
+              Text('ابدأ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: c.accent)),
+              Icon(Icons.chevron_left, color: c.accent, size: 20),
+            ]),
+          ),
+        );
+      },
     );
   }
 }

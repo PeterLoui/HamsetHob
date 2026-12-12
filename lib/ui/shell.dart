@@ -509,6 +509,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenStations: () => _open(const StationsOverlay()),
             onOpenBooks: () => _open(const BooksOverlay()),
             onOpenTasbeha: () => _open(const TasbehaOverlay()),
+            onOpenTonight: (b, d) => _open(TasbehaReaderOverlay(b, d, 0)),
             onOpenCalendar: () => _open(const CalendarOverlay()),
             onOpenJournal: () => _open(const JournalOverlay()),
             onVerseLoaded: _syncWidgets,

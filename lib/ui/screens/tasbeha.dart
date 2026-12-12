@@ -60,7 +60,7 @@ Widget _groupLabel(BuildContext context, String text) => Padding(
 
 Widget _loading() => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
 
-/// تبويب «تسبحة»: اختصار لتسبحة الليلة ولآخر مكان، وتحتهم التسبحة السنوية والكيهكية.
+/// صفحة «الألحان»: تسبحة الليلة (أو المناسبة)، وآخر مكان، وتحتهم الكتب مصنّفة بشارات (التسبحة، الأعياد والأصوام، رفع البخور).
 class TasbehaScreen extends StatefulWidget {
   const TasbehaScreen({super.key, required this.onBack, required this.onOpenBook, required this.onRead});
   final VoidCallback onBack;
@@ -78,6 +78,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
   late final _library = _repo.load();
   late final _last = _repo.last();
   String _query = '';
+  int _group = 0; // ٠ الكل، ١ التسبحة، ٢ الأعياد والأصوام، ٣ رفع البخور والقداس
   Timer? _debounce;
 
   @override
@@ -85,6 +86,13 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
     _debounce?.cancel();
     super.dispose();
   }
+
+  /// تصنيف الكتاب لشارات الصفحة.
+  static int _bookGroup(TasbehaBook b) => switch (b.id) {
+        'annual' || 'kiahk' => 1,
+        'raising-of-incense' || 'liturgy-chants' => 3,
+        _ => 2,
+      };
 
   /// نتايج البحث مكان القائمة طول ما فيه كلمة مكتوبة.
   List<Widget> _results(TasbehaLibrary lib) {
@@ -122,7 +130,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
         return ListView(
           padding: _pagePadding(context),
           children: [
-            ScreenHeader('تسبحة', subtitle: 'تسبحة نصف الليل', onBack: widget.onBack),
+            ScreenHeader('الألحان', subtitle: 'التسبحة والأعياد ورفع البخور', onBack: widget.onBack),
             AppSearchBar(
               placeholder: 'ابحث عن لحن أو كلمة',
               onChanged: (q) {
@@ -139,7 +147,8 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
               ..._results(lib)
             else ...[
               Builder(builder: (context) {
-                final (book, day) = lib.tonight(DateTime.now());
+                final occ = lib.occasion(DateTime.now());
+                final (book, day) = occ == null ? lib.tonight(DateTime.now()) : (occ.book, occ.day);
                 return GlassPanel(
                   radius: 14,
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -147,7 +156,7 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('تسبحة الليلة', style: TextStyle(fontSize: 12, color: c.textFaint)),
+                        Text(occ == null ? 'تسبحة الليلة' : 'بمناسبة ${occ.title}', style: TextStyle(fontSize: 12, color: c.textFaint)),
                         const SizedBox(height: 2),
                         Text(day.name, style: context.heading(size: 20)),
                         Text('${book.title} · ${day.subtitle}', style: TextStyle(fontSize: 12, color: c.textSoft)),
@@ -173,15 +182,25 @@ class _TasbehaScreenState extends State<TasbehaScreen> {
                   );
                 },
               ),
-              for (final (i, b) in lib.books.indexed) ...[
-                if (i == 0) _groupLabel(context, 'التسبحة'),
-                if (i == 1) _groupLabel(context, 'الأعياد والمناسبات'),
-                _Row(
-                  title: b.title,
-                  subtitle: b.days.isEmpty ? '${b.subtitle}\nهتتضاف قريباً' : b.subtitle,
-                  onTap: () => widget.onOpenBook(b),
-                ),
-              ],
+              const SizedBox(height: 14),
+              SizedBox(
+                height: 40,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final (i, label) in const ['الكل', 'التسبحة', 'الأعياد والأصوام', 'رفع البخور والقداس'].indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    AppChip(label: label, selected: _group == i, onTap: () => setState(() => _group = i)),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 6),
+              for (final b in lib.books)
+                if (_group == 0 || _bookGroup(b) == _group) ...[
+                  _Row(
+                    title: b.title,
+                    subtitle: '${b.subtitle}\n${ar(b.days.length)} ${b.days.length == 1 ? 'قسم' : 'أقسام'} · ${ar(b.days.fold<int>(0, (n, d) => n + d.pieces.length))} لحن',
+                    onTap: () => widget.onOpenBook(b),
+                  ),
+                ],
               const SizedBox(height: 16),
               Text(lib.source, style: TextStyle(fontSize: 11, color: c.textFaint)),
             ],
@@ -645,7 +664,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                           ? Text(g.first.arabic, style: TextStyle(fontSize: 13 * s, height: 1.7, fontWeight: FontWeight.w500, color: c.accent))
                           : _stanzaView(context, g, land, showAr, coptic),
                     ),
-                  if (i == count - 1) Text('النص: stgeorgesaman.com', style: TextStyle(fontSize: 11, color: c.textFaint)),
+                  if (i == count - 1) Text(_pieces[i].id.startsWith('st_') ? 'النص: st-takla.org' : 'النص: stgeorgesaman.com', style: TextStyle(fontSize: 11, color: c.textFaint)),
                 ],
               );
             },
