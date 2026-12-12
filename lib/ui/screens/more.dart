@@ -195,6 +195,7 @@ class _MoreScreenState extends State<MoreScreen> {
                   const SnackBar(content: Text('من غير الإذن الضوء هيفضل يتنفس بإيقاع هادي لوحده')));
             }
           }),
+          _toggle('الثلج في الشتا', 'ثلج هادي في الرئيسية من صوم الميلاد لحد آخر يناير، وفرقعة لما تلمس أيقونة', settings.snow, (v) => settings.snow = v),
           _toggle('خط أميري للآيات', 'خط عربي جميل للنصوص المقدسة', settings.scriptureFont, (v) => settings.scriptureFont = v),
           const SizedBox(height: 10),
           _readingSize(),

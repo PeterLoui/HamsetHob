@@ -37,6 +37,10 @@ class AppSettings extends ChangeNotifier {
   set readingScale(double v) => _set(() => _prefs.setDouble('reading_scale', v.clamp(0.8, 1.7)));
 
   /// القبطي المعرّب (بحروف عربية) في الخولاجي والتسبحة، في مربع منفصل تحت العربي.
+  /// الثلج في الرئيسية أيام الشتا (صوم الميلاد وكيهك لحد آخر يناير).
+  bool get snow => _prefs.getBool('snow') ?? true;
+  set snow(bool v) => _set(() => _prefs.setBool('snow', v));
+
   bool get showCoptic => _prefs.getBool('show_coptic') ?? (_prefs.getBool('tasbeha_show_coptic') ?? true);
   set showCoptic(bool v) => _set(() => _prefs.setBool('show_coptic', v));
 

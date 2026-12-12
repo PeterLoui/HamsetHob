@@ -242,6 +242,9 @@ class BottomNavBar extends StatefulWidget {
   /// ضغطة مطوّلة على تبويب (اختصارات).
   final ValueChanged<int>? onTabLongPress;
 
+  /// مكان لمسة التبويب على الشاشة (لفرقعة الثلج).
+  final ValueChanged<Offset>? onTapAt;
+
   /// ويدجت فوق التبويبات جوه نفس اللوح (شريط المشغّل)؛ بيرجّع [SizedBox.shrink] لما مفيش حاجة.
   final Widget? above;
 
@@ -252,6 +255,7 @@ class BottomNavBar extends StatefulWidget {
     required this.onTabSelected,
     this.onTabReselected,
     this.onTabLongPress,
+    this.onTapAt,
     this.above,
   });
 
@@ -309,6 +313,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) {
+              widget.onTapAt?.call(d.globalPosition);
               final i = _indexAt(d.localPosition.dx, w, rtl);
               if (i == selectedIndex) {
                 widget.onTabReselected?.call(i);

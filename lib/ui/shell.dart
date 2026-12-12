@@ -26,6 +26,7 @@ import 'screens/stations.dart';
 import 'pinch_zoom.dart';
 import 'update_dialog.dart';
 import 'screens/journal.dart';
+import 'snow.dart';
 import 'splash.dart';
 import 'screens/more.dart';
 import 'screens/year_summary.dart';
@@ -791,6 +792,32 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
             ),
           ),
+          // ثلج الشتا: في الرئيسية بس، وبيتجمع على حافة الشريط السفلي
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: RadioPlayer.instance,
+              builder: (context, _) {
+                final show = top == null &&
+                    _tab == 0 &&
+                    !_intro &&
+                    !_splash &&
+                    AppSettings.instance.snow &&
+                    SnowSeason.active(_today);
+                final mini = DockPlayer.visible(RadioPlayer.instance) ? DockPlayer.height : 0.0;
+                return Offstage(
+                  offstage: !show,
+                  child: TickerMode(
+                    enabled: show,
+                    child: SnowLayer(
+                      floor: _dockShown ? barArea + mini : safeBottom,
+                      dark: context.colors.isDark,
+                      active: show,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
           const Positioned(left: 0, right: 0, top: 0, child: StatusBarFade()),
           // الإعدادات من أي شاشة: زرار عائم فوق الشمال (ما عدا شاشات القراءة الكاملة، عشان مايغطيش أدواتها)
           if (!_intro && _showGear(top))
@@ -801,7 +828,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 button: true,
                 label: 'الإعدادات',
                 child: GestureDetector(
-                  onTap: () => _open(const SettingsOverlay()),
+                  onTap: () {
+                    SnowController.burst(Offset(30, MediaQuery.paddingOf(context).top + 28));
+                    _open(const SettingsOverlay());
+                  },
                   child: Container(
                     width: 40,
                     height: 40,
@@ -831,6 +861,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 onTabSelected: _go,
                 onTabReselected: _toTop,
                 onTabLongPress: _shortcuts,
+                onTapAt: SnowController.burst,
               )),
             ),
           ],

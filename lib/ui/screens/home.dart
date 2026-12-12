@@ -20,6 +20,7 @@ import '../../share/verse_image.dart';
 import '../fluid_light.dart';
 import '../glass.dart';
 import '../icons.dart';
+import '../snow.dart';
 import '../theme.dart';
 import '../../data/journal.dart';
 import 'journal.dart' show showJournalEditor;
@@ -388,7 +389,10 @@ class _TopButton extends StatelessWidget {
       button: true,
       label: tooltip,
       child: GestureDetector(
-        onTap: onTap,
+        onTap: () {
+          SnowController.burstFrom(context);
+          onTap();
+        },
         child: Container(
           width: 40,
           height: 40,
