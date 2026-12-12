@@ -822,14 +822,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           // الإعدادات من أي شاشة: زرار عائم فوق الشمال (ما عدا شاشات القراءة الكاملة، عشان مايغطيش أدواتها)
           if (!_intro && _showGear(top))
             Positioned(
-              left: 10,
-              top: MediaQuery.paddingOf(context).top + 8,
+              // نفس خط وحافة أزرار الرأس على اليمين (المحتوى بيبدأ تحت منطقة التلاشي وبهامش ٢٤)
+              left: 24,
+              top: MediaQuery.paddingOf(context).top + StatusBarFade.fade + 8,
               child: Semantics(
                 button: true,
                 label: 'الإعدادات',
                 child: GestureDetector(
                   onTap: () {
-                    SnowController.burst(Offset(30, MediaQuery.paddingOf(context).top + 28));
+                    SnowController.burst(Offset(44, MediaQuery.paddingOf(context).top + StatusBarFade.fade + 28));
                     _open(const SettingsOverlay());
                   },
                   child: Container(
