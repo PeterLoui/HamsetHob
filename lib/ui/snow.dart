@@ -67,6 +67,7 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
   final _caps = List<double>.filled(4, 0);
   final _flakes = <_Flake>[];
   final _bursts = <_Burst>[];
+  final _clumps = <_Part>[];
   Size _size = Size.zero;
   double _floor = 0;
   double _t = 0;
@@ -94,6 +95,26 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
       _seeded = false;
     }
     SnowController._sink = _onBurst;
+    // الشريط نزل (اتخبّى مع السكرول): الثلج المتجمّع عليه بيقع كأنه اتنفض
+    if (widget.floor < old.floor - 8 && _seeded && !_size.isEmpty) _shed();
+  }
+
+  void _shed() {
+    final floorY = _size.height - _floor;
+    final cw = _size.width / _cols;
+    for (var i = 0; i < _cols; i++) {
+      final h = _pile[i];
+      if (h < 1.5) continue;
+      final n = h > 10 ? 3 : (h > 5 ? 2 : 1);
+      for (var k = 0; k < n; k++) {
+        _clumps.add(_Part(i * cw + _rnd(0, cw), floorY - _rnd(0, h), _rnd(-18, 18), _rnd(-10, 25), _rnd(1.6, 3.4) + h * .06, 520));
+      }
+      _pile[i] = 0;
+    }
+    for (final b in _caps.asMap().keys) {
+      _caps[b] = 0;
+    }
+    if (_still) _frame.value++;
   }
 
   @override
@@ -206,6 +227,12 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
       }
     }
     _bursts.removeWhere((b) => b.t >= b.life);
+    for (final q in _clumps) {
+      q.vy += q.g * dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+    }
+    _clumps.removeWhere((q) => q.y > _size.height + 12);
     _frame.value++;
   }
 
@@ -291,6 +318,13 @@ class _SnowPainter extends CustomPainter {
         final w = 12 + s._caps[i] * 1.2, h = 2 + s._caps[i] * .9;
         canvas.drawArc(Rect.fromCenter(center: Offset(cx, floorY + 13), width: w * 2, height: h * 2), math.pi, math.pi, true, cap);
       }
+    }
+
+    // كتل الثلج الواقعة لما الشريط ينزل
+    final cl = Paint()..color = dark ? const Color(0xFFF3F7FF) : Colors.white;
+    for (final q in s._clumps) {
+      canvas.drawCircle(Offset(q.x, q.y), q.r * 1.8, halo);
+      canvas.drawCircle(Offset(q.x, q.y), q.r, cl);
     }
 
     // الفرقعات
