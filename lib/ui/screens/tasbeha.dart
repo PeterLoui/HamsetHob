@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -318,6 +319,10 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: c.surface,
+      // في العرض الأفقي الارتفاع قصير: اللوح بياخد لحد الشاشة كلها ويتسحب، والخيارات في عمودين
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(maxWidth: math.min(MediaQuery.sizeOf(context).width, 720)),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (context) => StatefulBuilder(
         builder: (context, setSheet) {
@@ -327,61 +332,72 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
           }
 
           final s = AppSettings.instance.readingScale;
+          final wide = MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
+          final fontCol = <Widget>[
+            Row(children: [
+              Expanded(child: Text('حجم الخط', style: TextStyle(fontSize: 15, color: c.text))),
+              AppIconButton(
+                icon: Text('أ-', style: TextStyle(fontSize: 15, color: c.text)),
+                label: 'تصغير الخط',
+                onTap: () => change(() => _setScale(s - .1)),
+              ),
+              SizedBox(
+                width: 56,
+                child: Text('${ar((s * 100).round())}٪',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.textSoft)),
+              ),
+              AppIconButton(
+                icon: Text('أ+', style: TextStyle(fontSize: 19, color: c.text)),
+                label: 'تكبير الخط',
+                onTap: () => change(() => _setScale(s + .1)),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Text('يسري على كل شاشات القراءة في التطبيق', style: TextStyle(fontSize: 12, color: c.textFaint)),
+            const SizedBox(height: 10),
+            Text('السلام لك يا مريم الحمامة الحسنة', style: context.scripture(size: 19)),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppChip(label: 'انسخ اللحن الحالي', onTap: () {
+                Navigator.of(context).pop();
+                _copyCurrent();
+              }),
+            ),
+          ];
+          final langCol = <Widget>[
+            for (final (label, sub, get, set) in <(String, String, bool Function(), void Function(bool))>[
+              ('العربي', 'أول عمود من اليمين', () => AppSettings.instance.tasbehaArabic, (v) => AppSettings.instance.tasbehaArabic = v),
+              ('القبطي', 'بالحروف القبطية', () => AppSettings.instance.tasbehaCopt, (v) => AppSettings.instance.tasbehaCopt = v),
+              ('القبطي المعرّب', 'بحروف عربية', () => AppSettings.instance.showCoptic, (v) => AppSettings.instance.showCoptic = v),
+            ]) ...[
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: TextStyle(fontSize: 15, color: c.text)),
+                    Text(sub, style: TextStyle(fontSize: 12, color: c.textFaint)),
+                  ]),
+                ),
+                AppSwitch(value: get(), label: label, onChanged: (_) => change(() => _toggleLang(get, set))),
+              ]),
+              const SizedBox(height: 10),
+            ],
+            Text('الترتيب من اليمين للشمال: عربي، قبطي، قبطي معرّب. لازم لغة واحدة ظاهرة على الأقل.',
+                style: TextStyle(fontSize: 12, color: c.textFaint)),
+          ];
           return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(24, wide ? 12 : 20, 24, 16),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('خيارات القراءة', style: context.heading(size: 20)),
-                const SizedBox(height: 16),
-                Row(children: [
-                  Expanded(child: Text('حجم الخط', style: TextStyle(fontSize: 15, color: c.text))),
-                  AppIconButton(
-                    icon: Text('أ-', style: TextStyle(fontSize: 15, color: c.text)),
-                    label: 'تصغير الخط',
-                    onTap: () => change(() => _setScale(s - .1)),
-                  ),
-                  SizedBox(
-                    width: 64,
-                    child: Text('${ar((s * 100).round())}٪',
-                        textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.textSoft)),
-                  ),
-                  AppIconButton(
-                    icon: Text('أ+', style: TextStyle(fontSize: 19, color: c.text)),
-                    label: 'تكبير الخط',
-                    onTap: () => change(() => _setScale(s + .1)),
-                  ),
-                ]),
-                const SizedBox(height: 4),
-                Text('يسري على كل شاشات القراءة في التطبيق', style: TextStyle(fontSize: 12, color: c.textFaint)),
-                const SizedBox(height: 10),
-                Text('السلام لك يا مريم الحمامة الحسنة', style: context.scripture(size: 19)),
-                const SizedBox(height: 12),
-                for (final (label, sub, get, set) in <(String, String, bool Function(), void Function(bool))>[
-                  ('العربي', 'أول عمود من اليمين', () => AppSettings.instance.tasbehaArabic, (v) => AppSettings.instance.tasbehaArabic = v),
-                  ('القبطي', 'بالحروف القبطية', () => AppSettings.instance.tasbehaCopt, (v) => AppSettings.instance.tasbehaCopt = v),
-                  ('القبطي المعرّب', 'بحروف عربية', () => AppSettings.instance.showCoptic, (v) => AppSettings.instance.showCoptic = v),
-                ]) ...[
-                  Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(label, style: TextStyle(fontSize: 15, color: c.text)),
-                        Text(sub, style: TextStyle(fontSize: 12, color: c.textFaint)),
-                      ]),
-                    ),
-                    AppSwitch(value: get(), label: label, onChanged: (_) => change(() => _toggleLang(get, set))),
-                  ]),
-                  const SizedBox(height: 10),
-                ],
-                Text('الترتيب من اليمين للشمال: عربي، قبطي، قبطي معرّب. لازم لغة واحدة ظاهرة على الأقل.',
-                    style: TextStyle(fontSize: 12, color: c.textFaint)),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppChip(label: 'انسخ اللحن الحالي', onTap: () {
-                    Navigator.of(context).pop();
-                    _copyCurrent();
-                  }),
-                ),
+                SizedBox(height: wide ? 8 : 16),
+                if (wide)
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: fontCol)),
+                    const SizedBox(width: 24),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: langCol)),
+                  ])
+                else ...[...fontCol, const SizedBox(height: 12), ...langCol],
               ]),
             ),
           );
