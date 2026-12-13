@@ -228,8 +228,8 @@ double bottomBarHeight(BuildContext context) => _tabsHeight;
 
 const _tabsHeight = 64.0;
 
-/// الشريط السفلي: لوح ملتصق بالحافة السفلية زي حاشية الكتاب. الصف الأول (لو فيه صوت شغال) شريط المشغّل بخط تقدّم،
-/// وتحته التبويبات: الأيقونة والاسم ظاهرين دايماً، وعلامة كتاب حمراء بتنزلق فوق التبويب المفتوح.
+/// الشريط السفلي: لوح مسطّح ملتصق بالحافة السفلية، والتبويب المفتوح وهج شمعة بيرمش ورا أيقونته.
+/// الصف الأول (لو فيه صوت شغال) شريط المشغّل بخط تقدّم، وتحته التبويبات: الأيقونة والاسم ظاهرين دايماً.
 /// اللمس على أي مكان في خانة التبويب بيفتحه، وسحب الإصبع على الصف بيمرّ بين التبويبات.
 class BottomNavBar extends StatefulWidget {
   final int selectedIndex;
@@ -288,28 +288,12 @@ class _BottomNavBarState extends State<BottomNavBar> {
     final safe = MediaQuery.paddingOf(context).bottom;
     final n = tabs.length;
     return Container(
-      decoration: BoxDecoration(
-        color: c.card.withValues(alpha: .98),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        border: Border(
-            top: BorderSide(color: Color.lerp(c.hairline, c.navGlow, .35)!)),
-        boxShadow: [
-          BoxShadow(
-              color: c.navGlow.withValues(alpha: c.isDark ? .16 : .10),
-              blurRadius: 22,
-              offset: const Offset(0, -4)),
-          BoxShadow(
-              color: Colors.black.withValues(alpha: c.isDark ? .45 : .10),
-              blurRadius: 18,
-              offset: const Offset(0, -6)),
-        ],
-      ),
+      decoration: BoxDecoration(color: c.navBar, border: Border(top: BorderSide(color: c.hairline))),
       padding: EdgeInsets.only(bottom: safe),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (widget.above != null) widget.above!,
         LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth;
-          final cell = w / n;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) {
@@ -331,27 +315,6 @@ class _BottomNavBarState extends State<BottomNavBar> {
             child: SizedBox(
               height: _tabsHeight,
               child: Stack(children: [
-                // علامة الكتاب: بتنزل من حافة اللوح فوق التبويب المفتوح وبتنزلق بين التبويبات
-                AnimatedPositionedDirectional(
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeOutCubic,
-                  start: selectedIndex * cell + (cell - 34) / 2,
-                  top: 0,
-                  width: 34,
-                  height: 5,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      borderRadius: const BorderRadius.vertical(
-                          bottom: Radius.circular(6)),
-                      boxShadow: [
-                        BoxShadow(
-                            color: c.accent.withValues(alpha: .45),
-                            blurRadius: 12)
-                      ],
-                    ),
-                  ),
-                ),
                 Row(children: [
                   for (var i = 0; i < n; i++)
                     Expanded(
@@ -382,55 +345,112 @@ class _TabCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final color = selected ? c.accent : c.textFaint;
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      AnimatedContainer(
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-        width: 54,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected
-              ? c.accent.withValues(alpha: c.isDark ? .18 : .10)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(15),
-        ),
-        child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-          AnimatedScale(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutBack,
-            scale: selected ? 1.08 : 1,
-            child: IconTheme(
-                data: IconThemeData(color: color, size: 24), child: tab.icon),
-          ),
-          if (tab.badge)
-            PositionedDirectional(
-              end: 10,
-              top: 1,
-              child: Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  color: c.accent,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: c.card, width: 1.5),
-                ),
-              ),
+      Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+        _GlowIcon(on: selected, color: c.navGlow, idle: c.textFaint, child: tab.icon),
+        if (tab.badge)
+          PositionedDirectional(
+            end: 2,
+            top: 1,
+            child: Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.navBar, width: 1.5)),
             ),
-        ]),
-      ),
-      const SizedBox(height: 3),
-      AnimatedDefaultTextStyle(
-        duration: const Duration(milliseconds: 200),
-        style: TextStyle(
-            fontSize: 11.5,
-            height: 1.1,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: color),
-        child: Text(tab.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
+          ),
+      ]),
+      const SizedBox(height: 2),
+      Text(tab.label,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+            color: selected ? c.text : c.textFaint,
+          )),
     ]);
+  }
+}
+
+/// أيقونة التبويب: لما يكون مفتوح بيتلوّن ويطلع وراه وهج ناعم بيرمش ببطء زي لهب الشمعة.
+class _GlowIcon extends StatefulWidget {
+  const _GlowIcon({required this.on, required this.color, required this.idle, required this.child});
+  final bool on;
+  final Color color, idle;
+  final Widget child;
+
+  @override
+  State<_GlowIcon> createState() => _GlowIconState();
+}
+
+class _GlowIconState extends State<_GlowIcon> with SingleTickerProviderStateMixin {
+  late final _flicker = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_GlowIcon old) {
+    super.didUpdateWidget(old);
+    if (old.on != widget.on) _sync();
+  }
+
+  void _sync() {
+    final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    if (widget.on && !still) {
+      _flicker.repeat(reverse: true);
+    } else {
+      _flicker.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _flicker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: widget.on ? 1 : 0),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+      builder: (context, t, _) => AnimatedBuilder(
+        animation: _flicker,
+        builder: (context, _) {
+          // الوهج بيتنفّس بين ٨٥٪ و١٠٠٪
+          final g = t * (.85 + .15 * Curves.easeInOut.transform(_flicker.value));
+          return SizedBox(
+            width: 44,
+            height: 30,
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+              if (g > 0)
+                Container(
+                  width: 40,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.rectangle,
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: RadialGradient(colors: [
+                      widget.color.withValues(alpha: .34 * g),
+                      widget.color.withValues(alpha: .12 * g),
+                      widget.color.withValues(alpha: 0),
+                    ], stops: const [0, .55, 1]),
+                    boxShadow: [BoxShadow(color: widget.color.withValues(alpha: .28 * g), blurRadius: 16, spreadRadius: -4)],
+                  ),
+                ),
+              IconTheme(
+                data: IconThemeData(color: Color.lerp(widget.idle, widget.color, t), size: 22),
+                child: widget.child,
+              ),
+            ]),
+          );
+        },
+      ),
+    );
   }
 }
 
