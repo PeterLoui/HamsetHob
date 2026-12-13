@@ -12,6 +12,7 @@ import 'theme.dart';
 
 const _lon0 = 9.0, _lon1 = 49.0, _lat0 = 26.5, _lat1 = 44.5;
 const _mapW = 1000.0, _mapH = 549.0;
+const _tilt3d = 0.95; // زاوية الميل في الوضع المجسّم (~٥٤°)
 
 Offset project(double lon, double lat) => Offset((lon - _lon0) / (_lon1 - _lon0) * _mapW, (_lat1 - lat) / (_lat1 - _lat0) * _mapH);
 
@@ -177,8 +178,9 @@ void _label(Canvas canvas, String t, Offset at, double size, Color color, String
 
 /// الطبقة المتحركة: خط الرحلة والمحطات والعلامة.
 class _RoutePainter extends CustomPainter {
-  _RoutePainter({required this.journey, required this.progress, required this.selected, required this.controller, required this.dark, required this.text, required this.bg, required this.font})
+  _RoutePainter({required this.journey, required this.progress, required this.selected, required this.controller, required this.dark, required this.text, required this.bg, required this.font, this.tilt = 0})
       : super(repaint: controller);
+  final double tilt; // زاوية الميل بالراديان (٠ = خريطة مسطّحة)
   final MapJourney journey;
   final double progress; // 0..n-1
   final int selected;
@@ -224,24 +226,48 @@ class _RoutePainter extends CustomPainter {
     canvas.drawPath(part, done);
 
     final showNames = k > 1.6;
-    for (var j = 0; j < stops.length; j++) {
+    final stem = tilt > 0 ? 20 / k * (tilt / _tilt3d) : 0.0;
+    // في الوضع المجسّم الدبابيس بتقف قدام الشاشة (عكس ميل الخريطة)، وقاعدتها على المكان
+    void upright(Offset at, void Function() draw) {
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      if (tilt > 0) canvas.transform((Matrix4.identity()..rotateX(-tilt)).storage);
+      draw();
+      canvas.restore();
+    }
+
+    // ترتيب الرسم من الأبعد للأقرب عشان الأقرب يغطي
+    final order = [for (var j = 0; j < stops.length; j++) j]..sort((a, b) => pts[a].dy.compareTo(pts[b].dy));
+    for (final j in order) {
       final p = pts[j];
       final sel = j == selected;
       final r = (sel ? 11.5 : 8.5) / k;
-      if (sel) {
-        canvas.drawCircle(p, r * 1.9, Paint()..color = col.withValues(alpha: .22));
+      if (tilt > 0) {
+        canvas.drawOval(Rect.fromCenter(center: p, width: r * 2.2, height: r * 1.1), Paint()..color = Colors.black.withValues(alpha: .28));
       }
-      canvas.drawCircle(p, r, Paint()..color = bg);
-      canvas.drawCircle(p, r, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 2.2 / k);
-      _label(canvas, ar(j + 1), p, (sel ? 12 : 10) / k, col, font, bold: true);
-      if (sel || showNames) {
-        _label(canvas, stops[j].name, p + Offset(0, -(r + 9 / k)), 11.5 / k, text.withValues(alpha: sel ? 1 : .8), font, bold: true, halo: bg);
-      }
+      upright(p, () {
+        final head = Offset(0, -stem);
+        if (stem > 0) {
+          canvas.drawLine(Offset.zero, head, Paint()..color = col..strokeWidth = 2 / k..strokeCap = StrokeCap.round);
+        }
+        if (sel) {
+          canvas.drawCircle(head, r * 1.9, Paint()..color = col.withValues(alpha: .22));
+        }
+        canvas.drawCircle(head, r, Paint()..color = bg);
+        canvas.drawCircle(head, r, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 2.2 / k);
+        _label(canvas, ar(j + 1), head, (sel ? 12 : 10) / k, col, font, bold: true);
+        if (sel || showNames) {
+          _label(canvas, stops[j].name, head + Offset(0, -(r + 9 / k)), 11.5 / k, text.withValues(alpha: sel ? 1 : .8), font, bold: true, halo: bg);
+        }
+      });
     }
     // علامة المسافر
     if (progress > 0 || selected > 0) {
-      canvas.drawCircle(head, 5.2 / k, Paint()..color = col);
-      canvas.drawCircle(head, 5.2 / k, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.6 / k);
+      upright(head, () {
+        final h = Offset(0, -stem * .5);
+        canvas.drawCircle(h, 5.2 / k, Paint()..color = col);
+        canvas.drawCircle(h, 5.2 / k, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.6 / k);
+      });
     }
   }
 
@@ -256,7 +282,7 @@ class _RoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RoutePainter o) => o.journey != journey || o.progress != progress || o.selected != selected || o.dark != dark || o.text != text;
+  bool shouldRepaint(_RoutePainter o) => o.journey != journey || o.progress != progress || o.selected != selected || o.dark != dark || o.text != text || o.tilt != tilt;
 }
 
 // ───────────────────────── الشاشة ─────────────────────────
@@ -274,6 +300,7 @@ class BibleMapScreen extends StatefulWidget {
 class _BibleMapScreenState extends State<BibleMapScreen> with TickerProviderStateMixin {
   final _ctrl = TransformationController();
   late final AnimationController _play = AnimationController(vsync: this)..addListener(_onPlay);
+  late final AnimationController _tiltC = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
   late final AnimationController _cam = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
   int _j = 0;
   int _sel = 0;
@@ -296,6 +323,7 @@ class _BibleMapScreenState extends State<BibleMapScreen> with TickerProviderStat
   void dispose() {
     _play.dispose();
     _cam.dispose();
+    _tiltC.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -386,6 +414,13 @@ class _BibleMapScreenState extends State<BibleMapScreen> with TickerProviderStat
 
   double _playFrom = 0;
 
+  bool get _is3d => _tiltC.status == AnimationStatus.forward || _tiltC.status == AnimationStatus.completed;
+
+  void _toggle3d() {
+    _is3d ? _tiltC.reverse() : _tiltC.forward();
+    setState(() {});
+  }
+
   void _onPlay() {
     final n = _journey.stops.length;
     final p = (_playFrom + _play.value * ((n - 1) - _playFrom)).clamp(0.0, n - 1.0);
@@ -399,7 +434,7 @@ class _BibleMapScreenState extends State<BibleMapScreen> with TickerProviderStat
   void _onTap(Offset local) {
     final k = _ctrl.value.getMaxScaleOnAxis();
     var best = -1;
-    var bestD = 26 / k;
+    var bestD = (_is3d ? 36 : 26) / k;
     for (var i = 0; i < _journey.stops.length; i++) {
       final s = _journey.stops[i];
       final d = (project(s.lon, s.lat) - local).distance;
@@ -448,7 +483,7 @@ class _BibleMapScreenState extends State<BibleMapScreen> with TickerProviderStat
                   if (first) {
                     WidgetsBinding.instance.addPostFrameCallback((_) => _frameJourney(instant: true));
                   }
-                  return InteractiveViewer(
+                  Widget viewer(double tilt) => InteractiveViewer(
                     transformationController: _ctrl,
                     constrained: false,
                     minScale: _fit,
@@ -472,12 +507,68 @@ class _BibleMapScreenState extends State<BibleMapScreen> with TickerProviderStat
                               controller: _ctrl,
                               dark: c.isDark,
                               text: c.text,
+                              tilt: tilt,
                               bg: c.isDark ? const Color(0xFF1B1A17) : const Color(0xFFFFFBF1),
                             ),
                           ),
                         ]),
                       ),
                     ),
+                );
+                  final edge = c.isDark ? const Color(0xFF0E0D0B) : const Color(0xFF9C8A63);
+                  return AnimatedBuilder(
+                    animation: _tiltC,
+                    builder: (context, _) {
+                      final t = Curves.easeInOutCubic.transform(_tiltC.value);
+                      final a = t * _tilt3d;
+                      Widget tilted(Widget child) => Transform(
+                            alignment: Alignment.bottomCenter,
+                            transform: Matrix4.identity()
+                              ..setEntry(3, 2, 0.0011)
+                              ..rotateX(a),
+                            child: child,
+                          );
+                      return Stack(children: [
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: c.isDark ? const [Color(0xFF0B1118), Color(0xFF1B2733)] : const [Color(0xFFCFE0E8), Color(0xFFF4EEDD)],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (t > 0)
+                          // سُمك الخريطة: نسخة داكنة تحتها بتظهر كحافة
+                          Transform.translate(
+                            offset: Offset(0, 9 * t),
+                            child: tilted(ColoredBox(color: edge, child: SizedBox(width: box.maxWidth, height: box.maxHeight))),
+                          ),
+                        tilted(ClipRect(child: viewer(a))),
+                        PositionedDirectional(
+                          end: 10,
+                          top: 10,
+                          child: Material(
+                            color: c.isDark ? const Color(0xCC1B1A17) : const Color(0xE6FFFBF1),
+                            shape: const StadiumBorder(),
+                            child: InkWell(
+                              customBorder: const StadiumBorder(),
+                              onTap: _toggle3d,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Icon(Icons.view_in_ar_rounded, size: 18, color: c.text),
+                                  const SizedBox(width: 6),
+                                  Text(_is3d ? 'مسطّحة' : 'مجسّمة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.text)),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ]);
+                    },
                   );
                 }),
               ),
