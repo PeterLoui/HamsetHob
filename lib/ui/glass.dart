@@ -613,7 +613,9 @@ class AppSearchBar extends StatelessWidget {
       {super.key,
       required this.placeholder,
       required this.onChanged,
-      this.controller});
+      this.controller,
+      this.autofocus = false});
+  final bool autofocus;
   final String placeholder;
   final ValueChanged<String> onChanged;
   final TextEditingController? controller;
@@ -628,6 +630,7 @@ class AppSearchBar extends StatelessWidget {
       height: 48,
       child: TextField(
         controller: controller,
+        autofocus: autofocus,
         onChanged: onChanged,
         style: TextStyle(color: c.text, fontSize: 15),
         cursorColor: c.accent,

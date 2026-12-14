@@ -8,6 +8,7 @@ import '../../data/prayers.dart';
 import '../../data/quiz.dart';
 import '../../data/search_all.dart';
 import '../../data/sermons.dart';
+import '../../data/store.dart';
 import '../../data/study.dart';
 import '../../data/tasbeha.dart';
 import '../glass.dart';
@@ -51,8 +52,11 @@ class _Section {
 
 /// بحث واحد في التطبيق كله: الكتاب، والأجبية، والتسبحة، والسنكسار، والعظات، والدراسة، والمسابقات.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.onBack, required this.today, required this.actions, this.initialQuery = ''});
+  const SearchScreen({super.key, required this.onBack, required this.today, required this.actions, this.initialQuery = '', this.scope});
   final String initialQuery;
+
+  /// القسم اللي البحث يبدأ فيه (حسب الشاشة اللي فتحت منها)، وnull يعني كل التطبيق.
+  final String? scope;
   final VoidCallback onBack;
   final DateTime today;
   final SearchActions actions;
@@ -63,6 +67,8 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   late final _controller = TextEditingController(text: widget.initialQuery);
+  late String? _scope = widget.scope;
+  VerseRef? _ref;
 
   @override
   void initState() {
@@ -77,6 +83,19 @@ class _SearchScreenState extends State<SearchScreen> {
     for (final n in ['الكتاب المقدس', 'الأجبية', 'التسبحة', 'السنكسار والأعياد', 'العظات', 'الدراسة', 'المسابقات']) n: _Section(n),
   };
 
+  bool _in(String name) => _scope == null || _scope == name;
+
+  void _setScope(String? s) {
+    if (s == _scope) return;
+    setState(() => _scope = s);
+    _run(_controller.text);
+  }
+
+  void _openRef(VerseRef r) {
+    AppSettings.instance.addRecent(_controller.text);
+    widget.actions.onVerse(r, '');
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -86,7 +105,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _onChanged(String v) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () => _run(v));
+    _debounce = Timer(const Duration(milliseconds: 160), () => _run(v));
+    // المرجع («يو 3 16») بيظهر فورًا من غير ما تستنى النتايج
+    final r = BibleRef.parse(v);
+    if (r != _ref) setState(() => _ref = r);
   }
 
   Future<void> _run(String q) async {
@@ -94,11 +116,12 @@ class _SearchScreenState extends State<SearchScreen> {
     q = q.trim();
     setState(() {
       _q = q;
+      _ref = BibleRef.parse(q);
       for (final s in _sections.values) {
         s.rows = const [];
         s.failed = false;
         s.expanded = false;
-        s.loading = q.length >= 2;
+        s.loading = q.length >= 2 && _in(s.name);
       }
     });
     if (q.length < 2) return;
@@ -115,6 +138,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     Future<void> guard(String name, Future<List<_Row>> Function() f) async {
+      if (!_in(name)) return;
       try {
         set(name, await f());
       } catch (_) {
@@ -151,6 +175,56 @@ class _SearchScreenState extends State<SearchScreen> {
     ]);
   }
 
+  /// قبل ما تكتب: آخر ما بحثت عنه، واختصار لآخر مكان قريته.
+  Widget _idle(BuildContext context) {
+    final c = context.colors;
+    final recent = AppSettings.instance.searchRecent;
+    final last = BibleMarks.instance.lastRead;
+    Widget tile(IconData i, String t, VoidCallback onTap) => InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.hairline))),
+            child: Row(children: [
+              Icon(i, size: 19, color: c.accent),
+              const SizedBox(width: 12),
+              Expanded(child: Text(t, style: TextStyle(fontSize: 15, color: c.text))),
+            ]),
+          ),
+        );
+    Widget head(String t, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 6),
+          child: Row(children: [
+            Expanded(child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textFaint))),
+            if (trailing != null) trailing,
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (recent.isNotEmpty) ...[
+        head('آخر ما بحثت عنه',
+            trailing: GestureDetector(
+                onTap: () => setState(AppSettings.instance.clearRecent),
+                child: Text('مسح', style: TextStyle(fontSize: 12, color: c.textFaint)))),
+        for (final q in recent)
+          tile(Icons.history, q, () {
+            _controller.text = q;
+            _controller.selection = TextSelection.collapsed(offset: q.length);
+            _run(q);
+          }),
+      ],
+      if (last != null) ...[
+        head('اختصارات'),
+        tile(Icons.bookmark_outline, 'كمّل من آخر مكان: ${last.label}', () => widget.actions.onVerse(last, '')),
+      ],
+      Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: Center(
+          child: Text('اكتب كلمة، أو مرجع زي «يو 3 16»', textAlign: TextAlign.center, style: TextStyle(color: c.textFaint, fontSize: 13)),
+        ),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -171,12 +245,45 @@ class _SearchScreenState extends State<SearchScreen> {
               BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .22 : .16), blurRadius: 38, spreadRadius: 3),
             ],
           ),
-          child: AppSearchBar(placeholder: 'اكتب كلمة أو اسم قديس أو لحن', controller: _controller, onChanged: _onChanged),
+          child: AppSearchBar(placeholder: 'اكتب كلمة أو اسم قديس أو لحن', controller: _controller, onChanged: _onChanged, autofocus: widget.initialQuery.isEmpty),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 36,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final n in [null, ..._sections.keys])
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: AppChip(label: n ?? 'الكل', selected: _scope == n, onTap: () => _setScope(n)),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        if (_ref != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _openRef(_ref!),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.accent.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.accent.withValues(alpha: .6)),
+                ),
+                child: Row(children: [
+                  Icon(Icons.north_east, size: 20, color: c.accent),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('افتح ${_ref!.label}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.text))),
+                  Text('انتقال مباشر', style: TextStyle(fontSize: 11, color: c.textFaint)),
+                ]),
+              ),
+            ),
+          ),
         if (_q.length < 2)
-          Padding(padding: const EdgeInsets.only(top: 24), child: Center(child: Text('اكتب حرفين على الأقل', style: TextStyle(color: c.textFaint))))
-        else if (!anyLoading && total == 0 && !_sections.values.any((s) => s.failed))
+          _idle(context)
+        else if (!anyLoading && total == 0 && _ref == null && !_sections.values.any((s) => s.failed))
           Padding(padding: const EdgeInsets.only(top: 24), child: Center(child: Text('مفيش نتايج لـ«$_q»', style: TextStyle(color: c.textSoft))))
         else
           for (final s in shown) ...[
@@ -194,7 +301,10 @@ class _SearchScreenState extends State<SearchScreen> {
             if (s.failed) Text('تعذّر البحث هنا، اتأكد من النت', style: TextStyle(fontSize: 12, color: c.textFaint)),
             for (final r in s.rows.take(s.expanded ? 40 : 3))
               InkWell(
-                onTap: r.onTap,
+                onTap: () {
+                  AppSettings.instance.addRecent(_q);
+                  r.onTap();
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(border: Border(top: BorderSide(color: c.hairline))),

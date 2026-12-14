@@ -141,8 +141,14 @@ class ReadingPlanOverlay extends SubScreen {
 }
 
 class SearchOverlay extends SubScreen {
-  const SearchOverlay([this.query = '']);
+  const SearchOverlay([this.query = '', this.scope, this.fromTop = false]);
   final String query;
+
+  /// القسم اللي البحث يبدأ منه (حسب الشاشة اللي فتحته)، وnull يعني كل التطبيق.
+  final String? scope;
+
+  /// اتفتح بالسحب لتحت: بينزل من فوق بدل ما يقفز من زرار البحث.
+  final bool fromTop;
 }
 
 class BibleMapOverlay extends SubScreen {
@@ -296,6 +302,98 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (!_dockShown) setState(() => _dockShown = true);
   }
 
+  /// البحث بيبدأ في القسم اللي إنت فيه (الكتاب → الكتاب المقدس…)، وتقدر تغيّره بالشرائح.
+  String? _searchScope() {
+    final top = _overlays.isEmpty ? null : _overlays.last;
+    return switch (top) {
+      ChapterOverlay() || BibleMapOverlay() => 'الكتاب المقدس',
+      PrayersOverlay() || AgpeyaPrayerOverlay() || LiturgyOverlay() || LiturgyPartOverlay() => 'الأجبية',
+      TasbehaOverlay() || TasbehaBookOverlay() || TasbehaDayOverlay() || TasbehaReaderOverlay() => 'التسبحة',
+      SynaxariumOverlay() || SynaxariumBrowseOverlay() => 'السنكسار والأعياد',
+      RadioOverlay() => 'العظات',
+      StudyBookOverlay() || StudyGuideOverlay() || StudyReaderOverlay() => 'الدراسة',
+      QuizSessionOverlay() => 'المسابقات',
+      null => switch (_tab) { 1 => 'الكتاب المقدس', 3 => 'الدراسة', _ => null },
+      _ => null,
+    };
+  }
+
+  void _openSearch({bool fromTop = false}) => _open(SearchOverlay('', _searchScope(), fromTop));
+
+  // ───────── السحب لتحت من أي شاشة لفتح البحث ─────────
+  static const _pullThreshold = 84.0;
+  final _pull = ValueNotifier<double>(0);
+  bool _pullArmed = false;
+
+  bool _onPull(ScrollNotification n) {
+    if (_overlays.isNotEmpty && _overlays.last is SearchOverlay) return false;
+    if (_intro || _splash || n.metrics.axis != Axis.vertical) return false;
+    final m = n.metrics;
+    if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
+      _pull.value += -n.overscroll;
+    } else if (n is ScrollUpdateNotification && n.dragDetails != null) {
+      // iOS: السكرول بيعدّي الحافة بدل ما يقف عندها
+      _pull.value = m.pixels < m.minScrollExtent ? (m.minScrollExtent - m.pixels) : 0;
+    } else if (n is ScrollEndNotification) {
+      final fire = _pull.value >= _pullThreshold;
+      _pull.value = 0;
+      _pullArmed = false;
+      if (fire) _openSearch(fromTop: true);
+      return false;
+    } else {
+      return false;
+    }
+    if (!_pullArmed && _pull.value >= _pullThreshold) {
+      _pullArmed = true;
+      HapticFeedback.mediumImpact();
+    } else if (_pullArmed && _pull.value < _pullThreshold) {
+      _pullArmed = false;
+    }
+    return false;
+  }
+
+  Widget _pullHint(BuildContext context) {
+    final c = context.colors;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: ValueListenableBuilder<double>(
+          valueListenable: _pull,
+          builder: (context, v, _) {
+            if (v < 8) return const SizedBox.shrink();
+            final t = (v / _pullThreshold).clamp(0.0, 1.0);
+            final ready = v >= _pullThreshold;
+            return Padding(
+              padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 8 + 26 * t),
+              child: Center(
+                child: Opacity(
+                  opacity: (t * 1.4).clamp(0.0, 1.0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: c.accent.withValues(alpha: ready ? .9 : .4)),
+                      boxShadow: [BoxShadow(color: c.accent.withValues(alpha: (ready ? .5 : .25) * t), blurRadius: 22, spreadRadius: ready ? 2 : 0)],
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.search, size: 18, color: c.accent),
+                      const SizedBox(width: 8),
+                      Text(ready ? 'سيب للبحث' : 'اسحب للبحث',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ready ? c.accent : c.textSoft)),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     if (n is ScrollUpdateNotification) {
@@ -324,7 +422,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         1 => [
             if (BibleMarks.instance.lastRead != null)
               (Icons.bookmark_outline, 'كمّل من آخر مكان', ChapterOverlay(BibleMarks.instance.lastRead!)),
-            (Icons.search, 'بحث في الكتاب', const SearchOverlay()),
+            (Icons.search, 'بحث في الكتاب', const SearchOverlay('', 'الكتاب المقدس')),
             (Icons.favorite_border, 'المفضلة', const FavoritesOverlay()),
             (Icons.menu_book_outlined, 'خطط القراءة', const ReadingPlansOverlay()),
           ],
@@ -521,7 +619,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenNativity: () => _open(const NativityOverlay()),
             onOpenLent: () => _open(const LentOverlay()),
             onOpenMemory: () => _open(const MemoryOverlay()),
-            onOpenSearch: () => _open(const SearchOverlay()),
+            onOpenSearch: _openSearch,
             onOpenNeeds: () => _open(const NeedsOverlay()),
           ),
         1 => BibleScreen(onOpenChapter: (r) => _open(ChapterOverlay(r))),
@@ -620,8 +718,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onPrayer: _openPrayerById,
             onSermons: (q) => _open(SearchOverlay(q)),
           ),
-        SearchOverlay(:final query) => SearchScreen(
+        SearchOverlay(:final query, :final scope) => SearchScreen(
             initialQuery: query,
+            scope: scope,
             onBack: _back,
             today: _today,
             actions: SearchActions(
@@ -735,7 +834,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           Positioned.fill(
             // المحتوى بيبدأ تحت منطقة التلاشي، فالتغبيش يلمس بس اللي بيطلع لفوق وأنت بتعمل سكرول
             // قرص بإصبعين يكبّر ويصغّر خط القراءة في كل الشاشات
-            child: PinchZoom(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onPull,
+              child: PinchZoom(
               enabled: top is! BibleMapOverlay,
               child: MediaQuery(
               data: MediaQuery.of(context).copyWith(
@@ -786,10 +887,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                       final isSearch = (child.key as ValueKey?)?.value is SearchOverlay;
                       if (!isSearch) return FadeTransition(opacity: anim, child: child);
                       final sz = MediaQuery.sizeOf(context);
-                      final origin = Alignment(
-                        -1 + 2 * (kDockInset + 32) / sz.width,
-                        1 - 2 * (safeBottom + kDockGap + 32) / sz.height,
-                      );
+                      final fromTop = ((child.key as ValueKey).value as SearchOverlay).fromTop;
+                      // بالسحب لتحت بينزل من فوق في النص، وبالزرار بيقفز من مكانه تحت الشمال
+                      final origin = fromTop
+                          ? Alignment(0, -1 + 2 * (MediaQuery.paddingOf(context).top + 40) / sz.height)
+                          : Alignment(
+                              -1 + 2 * (kDockInset + 32) / sz.width,
+                              1 - 2 * (safeBottom + kDockGap + 32) / sz.height,
+                            );
                       final pop = CurvedAnimation(parent: anim, curve: const ElasticOutCurve(.7), reverseCurve: Curves.easeInCubic);
                       return AnimatedBuilder(
                         animation: pop,
@@ -809,7 +914,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               ]),
             ),
             ),
+            ),
           ),
+          _pullHint(context),
           // ثلج الشتا: في الرئيسية بس، وبيتجمع على حافة الشريط السفلي
           Positioned.fill(
             child: ListenableBuilder(
@@ -883,7 +990,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 onTapAt: SnowController.burst,
                 actionIcon: const Icon(Icons.search_rounded),
                 actionLabel: 'بحث',
-                onAction: () => _open(const SearchOverlay()),
+                onAction: _openSearch,
               )),
             ),
           ],

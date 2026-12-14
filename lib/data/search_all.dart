@@ -1,3 +1,4 @@
+import 'bible.dart';
 import 'prayers.dart';
 import 'net.dart' show normalizeArabic;
 import 'quiz.dart';
@@ -84,5 +85,68 @@ class LocalSearch {
       }
     }
     return out;
+  }
+}
+
+/// بيفهم مرجع الآية المكتوب باختصار: «يو 3 16» أو «مز ٥٠» أو «١كو ١٣:٤» أو «يوحنا 3:16».
+class BibleRef {
+  BibleRef._();
+
+  // اختصارات متعارف عليها (من غير تشكيل وبألف موحّدة). المفتاح: [الرقم الترتيبي]+الاسم
+  static const _alias = {
+    'تك': 1, 'خر': 2, 'لا': 3, 'عد': 4, 'تث': 5, 'يش': 6, 'قض': 7, 'را': 8, '1صم': 9, '2صم': 10,
+    '1مل': 11, '2مل': 12, '1اي': 13, '2اي': 14, 'عز': 15, 'نح': 16, 'اس': 17, 'مز': 19, 'ام': 20,
+    'جا': 21, 'نش': 22, 'اش': 23, 'ار': 24, 'مرا': 25, 'حز': 26, 'دا': 27, 'هو': 28, 'عا': 30,
+    'عو': 31, 'يون': 32, 'مي': 33, 'نا': 34, 'حب': 35, 'صف': 36, 'حج': 37, 'زك': 38, 'ملا': 39,
+    'مت': 40, 'مر': 41, 'لو': 42, 'يو': 43, 'اع': 44, 'رو': 45, '1كو': 46, '2كو': 47, 'غل': 48,
+    'اف': 49, 'في': 50, 'كو': 51, '1تس': 52, '2تس': 53, '1تي': 54, '2تي': 55, 'تي': 56, 'فل': 57,
+    'عب': 58, 'يع': 59, '1بط': 60, '2بط': 61, '1يو': 62, '2يو': 63, '3يو': 64, 'يه': 65, 'رؤ': 66,
+  };
+  static const _ord = {'الاول': 1, 'الاولي': 1, 'الثاني': 2, 'الثانيه': 2, 'الثالث': 3, 'الثالثه': 3};
+  static const _digits = '٠١٢٣٤٥٦٧٨٩';
+
+  static String _norm(String s) => normalizeArabic(s).replaceAllMapped(RegExp('[٠-٩]'), (m) => '${_digits.indexOf(m[0]!)}');
+  static String _bare(String s) => s.startsWith('ال') && s.length > 3 ? s.substring(2) : s;
+
+  static VerseRef? parse(String query) {
+    final toks = RegExp(r'[0-9]+|[^\s0-9:.,،٫/\-]+').allMatches(_norm(query)).map((m) => m[0]!).toList();
+    if (toks.length < 2) return null;
+    int? ord;
+    if (RegExp(r'^[1-3]$').hasMatch(toks.first) && toks.length > 2 && !RegExp(r'^[0-9]').hasMatch(toks[1])) {
+      ord = int.parse(toks.removeAt(0));
+    }
+    final word = toks.removeAt(0);
+    if (RegExp(r'^[0-9]').hasMatch(word)) return null;
+    var rest = toks;
+    // «يوحنا الأولى» مكتوبة بالكلمات
+    if (rest.isNotEmpty && _ord.containsKey(rest.first)) {
+      ord = _ord[rest.first];
+      rest = rest.sublist(1);
+    }
+    if (rest.isEmpty || rest.any((t) => !RegExp(r'^[0-9]+$').hasMatch(t))) return null;
+
+    final key = '${ord ?? ''}$word';
+    int? n = _alias[key];
+    if (n == null && word.length >= 2) {
+      final w = _bare(word);
+      for (final b in books) {
+        final name = normalizeArabic(b.name).split(' ');
+        final base = _bare(name.first);
+        final bOrd = name.length > 1 ? _ord[name.last] : null;
+        if (!base.startsWith(w) || bOrd != ord) continue;
+        n = b.number;
+        break;
+      }
+    }
+    if (n == null) return null;
+    final book = books[n - 1];
+    var chapter = int.parse(rest[0]);
+    var verse = rest.length > 1 ? int.parse(rest[1]) : 1;
+    if (book.chapters == 1 && rest.length == 1) {
+      verse = chapter;
+      chapter = 1;
+    }
+    if (chapter < 1 || chapter > book.chapters || verse < 1 || verse > 200) return null;
+    return VerseRef(n, chapter, verse);
   }
 }

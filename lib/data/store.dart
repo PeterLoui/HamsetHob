@@ -108,6 +108,16 @@ class AppSettings extends ChangeNotifier {
   bool get tasbehaCopt => _prefs.getBool('tsb_cp') ?? true;
   set tasbehaCopt(bool v) => _set(() => _prefs.setBool('tsb_cp', v));
 
+  /// آخر عمليات بحث (الأحدث أولًا).
+  List<String> get searchRecent => _prefs.getStringList('search_recent') ?? const [];
+  void addRecent(String q) {
+    q = q.trim();
+    if (q.length < 2) return;
+    final l = [q, ...searchRecent.where((e) => e != q)].take(8).toList();
+    _prefs.setStringList('search_recent', l);
+  }
+  void clearRecent() => _prefs.remove('search_recent');
+
   /// آخر يوم فتح فيه المستخدم تبويب القراءات (للنقطة التنبيهية).
   String get readingsSeen => _prefs.getString('readings_seen') ?? '';
   set readingsSeen(String v) => _prefs.setString('readings_seen', v);
