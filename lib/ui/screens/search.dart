@@ -24,9 +24,10 @@ class SearchActions {
     required this.onStudyBook,
     required this.onQuestion,
   });
-  final ValueChanged<VerseRef> onVerse;
-  final ValueChanged<Prayer> onPrayer;
-  final void Function(TasbehaHit hit) onTasbeha;
+  /// الآية / الصلاة / اللحن المفتوح من نتيجة بحث، ومعاه كلمة البحث عشان تتظلّل في النص الكامل.
+  final void Function(VerseRef ref, String query) onVerse;
+  final void Function(Prayer prayer, String query) onPrayer;
+  final void Function(TasbehaHit hit, String query) onTasbeha;
   final ValueChanged<DateTime> onFeast;
   final ValueChanged<Sermon> onSermon;
   final ValueChanged<StudyBook> onStudyBook;
@@ -123,14 +124,14 @@ class _SearchScreenState extends State<SearchScreen> {
 
     await Future.wait([
       guard('الكتاب المقدس', () async => [
-            for (final h in await BibleRepository.instance.search(q)) _Row(h.ref.label, h.text, () => a.onVerse(h.ref)),
+            for (final h in await BibleRepository.instance.search(q)) _Row(h.ref.label, h.text, () => a.onVerse(h.ref, q)),
           ]),
       guard('الأجبية', () async => [
-            for (final h in LocalSearch.prayers(await AgpeyaRepository.instance.load(), q)) _Row(h.title, h.subtitle, () => a.onPrayer(h.item)),
+            for (final h in LocalSearch.prayers(await AgpeyaRepository.instance.load(), q)) _Row(h.title, h.subtitle, () => a.onPrayer(h.item, q)),
           ]),
       guard('التسبحة', () async {
         final lib = await TasbehaRepository.instance.load();
-        return [for (final h in lib.search(q, widget.today)) _Row(h.piece.title, h.snippet.isEmpty ? '${h.book.title} — ${h.day.name}' : h.snippet, () => a.onTasbeha(h))];
+        return [for (final h in lib.search(q, widget.today)) _Row(h.piece.title, h.snippet.isEmpty ? '${h.book.title} — ${h.day.name}' : h.snippet, () => a.onTasbeha(h, q))];
       }),
       guard('السنكسار والأعياد', () async => [
             for (final h in LocalSearch.feasts(widget.today, q)) _Row(h.title, h.subtitle, () => a.onFeast(h.item.date)),

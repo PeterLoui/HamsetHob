@@ -9,6 +9,7 @@ import '../../data/store.dart';
 import '../../data/study.dart';
 import '../glass.dart';
 import 'study.dart' show CommentaryBlockView;
+import '../search_highlight.dart';
 import '../theme.dart';
 import 'home.dart' show VerseActions;
 
@@ -223,8 +224,11 @@ class _BibleScreenState extends State<BibleScreen> {
 
 /// الإصحاح كاملاً مع تمييز الآية المطلوبة (verse = 0 بدون تمييز) والتنقل بين الإصحاحات.
 class ChapterScreen extends StatefulWidget {
-  const ChapterScreen({super.key, required this.start, required this.onBack, this.onOpenCommentary, this.loadVerses});
+  const ChapterScreen({super.key, required this.start, required this.onBack, this.onOpenCommentary, this.loadVerses, this.highlight = ''});
   final VerseRef start;
+
+  /// كلمة بحث بتتظلّل في آيات الأصحاح (من نتيجة بحث).
+  final String highlight;
   final VoidCallback onBack;
 
   /// فتح تفسير الأصحاح كاملاً (رقم السفر في الكتاب، والأصحاح).
@@ -430,7 +434,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
                                         child: Text(ar(v.number), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.accent)),
                                       ),
                                     ),
-                                    Expanded(child: Text(v.text, style: context.scripture())),
+                                    Expanded(child: SearchHighlight.text(context, v.text, widget.highlight, style: context.scripture())),
                                   ]),
                                   if (v.number == _selected) ...[
                                     const SizedBox(height: 8),

@@ -10,6 +10,7 @@ import '../../data/tasbeha.dart';
 import '../../native/native_bridge.dart';
 import '../coptic_box.dart';
 import '../glass.dart';
+import '../search_highlight.dart';
 import '../theme.dart';
 
 EdgeInsets _pagePadding(BuildContext context) {
@@ -287,7 +288,8 @@ class TasbehaDayScreen extends StatelessWidget {
 /// زرار الفهرس (أو السحب من حافة الشاشة) بيفتح لوح من الجنب فيه كل الأيام والألحان.
 /// الشاشة ماتطفيش طول ما القارئ مفتوح، وحجم الخط بيتحفظ.
 class TasbehaReaderScreen extends StatefulWidget {
-  const TasbehaReaderScreen({super.key, required this.book, required this.day, required this.index, required this.onBack});
+  const TasbehaReaderScreen({super.key, required this.book, required this.day, required this.index, required this.onBack, this.highlight = ''});
+  final String highlight;
   final TasbehaBook book;
   final TasbehaDay day;
   final int index;
@@ -471,11 +473,11 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     final showArz = coptic && cop.isNotEmpty;
     // من اليمين للشمال: عربي، قبطي، قبطي معرّب. لو اللحن مالوش لغة، بنعرض اللي موجود.
     final parts = <Widget>[
-      if (showAr || (!showCopt && !showArz)) Text(arText, style: context.scripture(size: 19)),
+      if (showAr || (!showCopt && !showArz)) SearchHighlight.text(context, arText, widget.highlight, style: context.scripture(size: 19)),
       if (showCopt)
         _LangBlock(
             label: 'قبطي',
-            child: Text(copt,
+            child: SearchHighlight.text(context, copt, widget.highlight,
                 textDirection: TextDirection.ltr,
                 style: TextStyle(fontFamily: 'NotoSansCoptic', fontSize: 17 * s, height: 1.9, color: c.text))),
       if (showArz) CopticBox(cop, label: showCopt ? 'قبطي معرّب' : 'قبطي'),

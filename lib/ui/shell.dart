@@ -57,8 +57,11 @@ sealed class SubScreen {
 }
 
 class ChapterOverlay extends SubScreen {
-  const ChapterOverlay(this.ref);
+  const ChapterOverlay(this.ref, {this.highlight = ''});
   final VerseRef ref;
+
+  /// كلمة البحث اللي فتحت الصفحة (تتظلّل في النص).
+  final String highlight;
 }
 
 class SynaxariumBrowseOverlay extends SubScreen {
@@ -88,8 +91,9 @@ class PrayersOverlay extends SubScreen {
 }
 
 class AgpeyaPrayerOverlay extends SubScreen {
-  const AgpeyaPrayerOverlay(this.prayer);
+  const AgpeyaPrayerOverlay(this.prayer, {this.highlight = ''});
   final Prayer prayer;
+  final String highlight;
 }
 
 class LiturgyOverlay extends SubScreen {
@@ -230,10 +234,11 @@ class TasbehaDayOverlay extends SubScreen {
 }
 
 class TasbehaReaderOverlay extends SubScreen {
-  const TasbehaReaderOverlay(this.book, this.day, this.index);
+  const TasbehaReaderOverlay(this.book, this.day, this.index, {this.highlight = ''});
   final TasbehaBook book;
   final TasbehaDay day;
   final int index;
+  final String highlight;
 }
 
 class Shell extends StatefulWidget {
@@ -547,8 +552,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       };
 
   Widget _overlayBody(SubScreen o) => switch (o) {
-        ChapterOverlay(:final ref) =>
-          KeepAwake(child: ChapterScreen(key: ValueKey(ref), start: ref, onBack: _back, onOpenCommentary: _openChapterCommentary)),
+        ChapterOverlay(:final ref, :final highlight) =>
+          KeepAwake(child: ChapterScreen(key: ValueKey(ref), start: ref, highlight: highlight, onBack: _back, onOpenCommentary: _openChapterCommentary)),
         SynaxariumOverlay(:final date) => SynaxariumScreen(
             start: date,
             onBack: _back,
@@ -570,7 +575,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onOpenPrayer: (p) => _open(AgpeyaPrayerOverlay(p)),
             onOpenLiturgy: (l) => _open(LiturgyOverlay(l)),
           ),
-        AgpeyaPrayerOverlay(:final prayer) => AgpeyaPrayerScreen(prayer: prayer, onBack: _back),
+        AgpeyaPrayerOverlay(:final prayer, :final highlight) => AgpeyaPrayerScreen(prayer: prayer, highlight: highlight, onBack: _back),
         LiturgyOverlay(:final liturgy) => LiturgyScreen(
             liturgy: liturgy,
             onBack: _back,
@@ -620,9 +625,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onBack: _back,
             today: _today,
             actions: SearchActions(
-              onVerse: (r) => _open(ChapterOverlay(r)),
-              onPrayer: (p) => _open(AgpeyaPrayerOverlay(p)),
-              onTasbeha: (h) => _open(TasbehaReaderOverlay(h.book, h.day, h.index)),
+              onVerse: (r, q) => _open(ChapterOverlay(r, highlight: q)),
+              onPrayer: (p, q) => _open(AgpeyaPrayerOverlay(p, highlight: q)),
+              onTasbeha: (h, q) => _open(TasbehaReaderOverlay(h.book, h.day, h.index, highlight: q)),
               onFeast: (d) => _open(SynaxariumOverlay(d)),
               onSermon: (sm) {
                 RadioPlayer.instance.play(sm);
@@ -681,8 +686,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           TasbehaBookScreen(book: book, onBack: _back, onOpenDay: (d) => _open(TasbehaDayOverlay(book, d))),
         TasbehaDayOverlay(:final book, :final day) => TasbehaDayScreen(
             book: book, day: day, onBack: _back, onOpenPiece: (i) => _open(TasbehaReaderOverlay(book, day, i))),
-        TasbehaReaderOverlay(:final book, :final day, :final index) =>
-          TasbehaReaderScreen(book: book, day: day, index: index, onBack: _back),
+        TasbehaReaderOverlay(:final book, :final day, :final index, :final highlight) =>
+          TasbehaReaderScreen(book: book, day: day, index: index, highlight: highlight, onBack: _back),
       };
 
   @override

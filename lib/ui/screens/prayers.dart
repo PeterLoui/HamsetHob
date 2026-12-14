@@ -7,6 +7,7 @@ import '../../data/store.dart';
 import '../coptic_box.dart';
 import '../glass.dart';
 import '../icons.dart';
+import '../search_highlight.dart';
 import '../theme.dart';
 
 /// نسخ نص للحافظة مع إشعار قصير.
@@ -115,8 +116,9 @@ class _PrayersScreenState extends State<PrayersScreen> {
 /// صلاة من الأجبية: كل مزمور أو جزء في صفحة لوحده.
 /// التقليب بالسحب، أو بالزرارين تحت، أو بالشريط اللي بينهم.
 class AgpeyaPrayerScreen extends StatefulWidget {
-  const AgpeyaPrayerScreen({super.key, required this.prayer, required this.onBack});
+  const AgpeyaPrayerScreen({super.key, required this.prayer, required this.onBack, this.highlight = ''});
   final Prayer prayer;
+  final String highlight;
   final VoidCallback onBack;
 
   @override
@@ -124,8 +126,12 @@ class AgpeyaPrayerScreen extends StatefulWidget {
 }
 
 class _AgpeyaPrayerScreenState extends State<AgpeyaPrayerScreen> {
-  final _pages = PageController();
-  int _i = 0;
+  // لو فتحنا من بحث: نبدأ من أول جزء فيه الكلمة
+  late int _first = widget.highlight.isEmpty
+      ? 0
+      : widget.prayer.sections.indexWhere((s) => SearchHighlight.matches('${s.title} ${s.text}', widget.highlight)).clamp(0, widget.prayer.sections.length - 1);
+  late final _pages = PageController(initialPage: _first);
+  late int _i = _first;
 
   int get _count => widget.prayer.sections.length;
 
@@ -170,8 +176,8 @@ class _AgpeyaPrayerScreenState extends State<AgpeyaPrayerScreen> {
               return ListView(
                 padding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  if (s.title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s.title, style: context.heading(size: 21))),
-                  Text(s.text, style: context.scripture(size: 20)),
+                  if (s.title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: SearchHighlight.text(context, s.title, widget.highlight, style: context.heading(size: 21))),
+                  SearchHighlight.text(context, s.text, widget.highlight, style: context.scripture(size: 20)),
                   if (i == _count - 1) ...[
                     const SizedBox(height: 20),
                     Text('النص: مشروع الأجبية مفتوح المصدر (abanoubha/agpeya)', style: TextStyle(fontSize: 11, color: c.textFaint)),
