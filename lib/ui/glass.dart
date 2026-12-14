@@ -225,16 +225,16 @@ class NavTab {
 }
 
 /// ارتفاع صف التبويبات في الشريط السفلي بدون مساحة النظام (وبدون شريط المشغّل لو ظاهر).
-double bottomBarHeight(BuildContext context) => _tabsHeight + kDockGap;
+double bottomBarHeight(BuildContext context) => _orb + kDockGap;
 
 const _tabsHeight = 64.0;
 
 /// الشريط عايم: هامش جانبي ومسافة من تحت (فوق منطقة النظام).
 const kDockInset = 14.0, kDockGap = 10.0;
 
-/// الشريط السفلي: كبسولة زجاج مغبّش عايمة، وفوقها نتوء ناعم بتنزلق فيه كرة متوهجة حوالين التبويب المفتوح، ووراها ضوء بيطلع من الزجاج.
-/// الصف الأول (لو فيه صوت شغال) شريط المشغّل بخط تقدّم، وتحته التبويبات: الأيقونة والاسم ظاهرين دايماً.
-/// اللمس على أي مكان في خانة التبويب بيفتحه، وسحب الإصبع على الصف بيمرّ بين التبويبات.
+/// الشريط السفلي: كبسولة زجاج مغبّش عايمة فيها التبويبات، والمفتوح منها حبة داخلية ناعمة بأيقونته واسمه،
+/// وجنبها زرار دايري زجاجي فيه كرة متوهجة بلون الثيم (إجراء سريع).
+/// اللمس على أي مكان في خانة التبويب بيفتحه، وسحب الإصبع على الشريط بيمرّ بين التبويبات.
 class BottomNavBar extends StatefulWidget {
   final int selectedIndex;
   final List<NavTab> tabs;
@@ -249,8 +249,13 @@ class BottomNavBar extends StatefulWidget {
   /// مكان لمسة التبويب على الشاشة (لفرقعة الثلج).
   final ValueChanged<Offset>? onTapAt;
 
-  /// ويدجت فوق التبويبات جوه نفس اللوح (شريط المشغّل)؛ بيرجّع [SizedBox.shrink] لما مفيش حاجة.
+  /// ويدجت فوق التبويبات (شريط المشغّل)؛ بيرجّع [SizedBox.shrink] لما مفيش حاجة.
   final Widget? above;
+
+  /// الزرار الدايري الزجاجي جنب الشريط: أيقونته وإجراؤه واسمه (للقراءة بالصوت). من غيرهم مابيظهرش.
+  final Widget? actionIcon;
+  final VoidCallback? onAction;
+  final String? actionLabel;
 
   const BottomNavBar({
     super.key,
@@ -261,6 +266,9 @@ class BottomNavBar extends StatefulWidget {
     this.onTabLongPress,
     this.onTapAt,
     this.above,
+    this.actionIcon,
+    this.onAction,
+    this.actionLabel,
   });
 
   @override
@@ -271,11 +279,20 @@ class _BottomNavBarState extends State<BottomNavBar> {
   int get selectedIndex => widget.selectedIndex;
   List<NavTab> get tabs => widget.tabs;
 
-  /// التبويب تحت نقطة [dx] من عرض الشريط [width] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي).
+  /// وزن عرض كل تبويب: المفتوح أعرض (أيقونة واسم جوه حبة)، والباقي أيقونة بس.
+  List<double> get _weights => [for (var i = 0; i < tabs.length; i++) i == selectedIndex ? kNavSelectedWeight : 1.0];
+
+  /// التبويب تحت نقطة [dx] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي) حسب العروض الحالية.
   int _indexAt(double dx, double width, bool rtl) {
-    final f = (dx / width).clamp(0.0, .9999);
-    final i = (f * tabs.length).floor();
-    return rtl ? tabs.length - 1 - i : i;
+    final x = (rtl ? width - dx : dx).clamp(0.0, width - .01);
+    final w = _weights;
+    final total = w.fold(0.0, (a, b) => a + b);
+    var acc = 0.0;
+    for (var i = 0; i < w.length; i++) {
+      acc += w[i] / total * width;
+      if (x < acc) return i;
+    }
+    return w.length - 1;
   }
 
   void _pick(double dx, double width, bool rtl) {
@@ -291,189 +308,245 @@ class _BottomNavBarState extends State<BottomNavBar> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final safe = MediaQuery.paddingOf(context).bottom;
     final n = tabs.length;
-    // لون الكرة هو لون الثيم اللي اختاره المستخدم من الإعدادات
-    final hue = c.accent;
-    final onHue = ThemeData.estimateBrightnessForColor(hue) == Brightness.dark ? Colors.white : const Color(0xFF1B1405);
-    final glass = c.isDark ? const Color(0xFF1A1814) : Colors.white;
-    final tint = c.accent;
-    Color tinted(double k) => Color.lerp(glass, tint, k)!;
+    const radius = 32.0, pad = 7.0;
+    // زجاج بلون الورق/الخشب بتاع التطبيق، وصبغة خفيفة من لون الثيم
+    final base = c.isDark ? const Color(0xFF1B1915) : c.card;
+    final glass = Color.lerp(base, c.accent, c.isDark ? .08 : .05)!;
+    final rim = Colors.white.withValues(alpha: c.isDark ? .16 : .9);
+    final hasAction = widget.actionIcon != null;
+
+    Widget panel(Widget child) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .45 : .12), blurRadius: 26, offset: const Offset(0, 10))],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [glass.withValues(alpha: c.isDark ? .5 : .62), glass.withValues(alpha: c.isDark ? .38 : .46)],
+                  ),
+                  borderRadius: BorderRadius.circular(radius),
+                  border: Border.all(color: rim, width: 1.2),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+
     return Padding(
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // المشغّل: كبسولة زجاج صغيرة فوق الشريط
         if (widget.above != null)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: glass.withValues(alpha: c.isDark ? .5 : .66),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.white.withValues(alpha: c.isDark ? .14 : .85), width: 1),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: glass.withValues(alpha: c.isDark ? .5 : .66),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: rim, width: 1),
+                  ),
+                  child: widget.above!,
                 ),
-                child: widget.above!,
               ),
             ),
           ),
-        LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth;
-          final cell = w / n;
-          final target = rtl ? w - (selectedIndex + .5) * cell : (selectedIndex + .5) * cell;
-          return TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: target),
-            duration: const Duration(milliseconds: 420),
-            curve: Curves.easeOutCubic,
-            builder: (context, cx0, _) {
-              final shape = _DockShape(width: w, cell: cell, cx: cx0);
-              return GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTapUp: (d) {
-                  // فوق الشريط (برّه النتوء) مفيش لمس
-                  if (d.localPosition.dy < kDockLift && (d.localPosition.dx - cx0).abs() > cell * .45) return;
-                  widget.onTapAt?.call(d.globalPosition);
-                  final i = _indexAt(d.localPosition.dx, w, rtl);
-                  if (i == selectedIndex) {
-                    widget.onTabReselected?.call(i);
-                  } else {
-                    _pick(d.localPosition.dx, w, rtl);
-                  }
-                },
-                onLongPressStart: (d) {
-                  if (widget.onTabLongPress == null) return;
-                  HapticFeedback.mediumImpact();
-                  widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
-                },
-                onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
-                onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
+        SizedBox(
+          height: _orb,
+          child: Row(children: [
+            Expanded(
+              child: Center(
                 child: SizedBox(
-                  height: kDockLift + _tabsHeight,
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    // ظل الشكل كله
-                    Positioned.fill(child: CustomPaint(painter: _ShadowPainter(shape, Colors.black.withValues(alpha: c.isDark ? .5 : .15)))),
-                    // الضوء ورا الزجاج
-                    Positioned(
-                      left: shape.x - 52,
-                      top: kDockLift + 9 - 46,
-                      width: 104,
-                      height: 92,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(colors: [
-                              hue.withValues(alpha: c.isDark ? .7 : .6),
-                              hue.withValues(alpha: c.isDark ? .24 : .2),
-                              hue.withValues(alpha: 0),
-                            ], stops: const [0, .55, 1]),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // الزجاج المغبّش بنفس شكل الشريط والنتوء
-                    Positioned.fill(
-                      child: ClipPath(
-                        clipper: _DockClipper(shape),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              // زجاج مغبّش مصبوغ بلون الثيم (الأحمر الطوبي في الفاتح، والدهبي في الداكن)
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [tinted(c.isDark ? .16 : .2).withValues(alpha: c.isDark ? .36 : .4), tinted(c.isDark ? .24 : .3).withValues(alpha: c.isDark ? .28 : .3)],
+                  height: _tabsHeight,
+                  child: panel(
+                    LayoutBuilder(builder: (context, box) {
+                      final w = box.maxWidth;
+                      final u = w - pad * 2;
+                      final wts = _weights;
+                      final total = wts.fold(0.0, (a, b) => a + b);
+                      final xs = <double>[];
+                      var acc = pad;
+                      for (final k in wts) {
+                        xs.add(acc);
+                        acc += k / total * u;
+                      }
+                      const dur = Duration(milliseconds: 360);
+                      const curve = Curves.easeOutCubic;
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (d) {
+                          widget.onTapAt?.call(d.globalPosition);
+                          final i = _indexAt(d.localPosition.dx, w, rtl);
+                          if (i == selectedIndex) {
+                            widget.onTabReselected?.call(i);
+                          } else {
+                            _pick(d.localPosition.dx, w, rtl);
+                          }
+                        },
+                        onLongPressStart: (d) {
+                          if (widget.onTabLongPress == null) return;
+                          HapticFeedback.mediumImpact();
+                          widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
+                        },
+                        onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
+                        onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
+                        child: Stack(children: [
+                          // الحبة الداخلية للتبويب المفتوح: بتنزلق وبتتمدّد
+                          AnimatedPositionedDirectional(
+                            duration: dur,
+                            curve: curve,
+                            start: xs[selectedIndex],
+                            width: wts[selectedIndex] / total * u,
+                            top: 8,
+                            bottom: 8,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.text.withValues(alpha: c.isDark ? .1 : .065),
+                                borderRadius: BorderRadius.circular(30),
+                                border: Border.all(color: Colors.white.withValues(alpha: c.isDark ? .08 : .7), width: 1),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _RimPainter(shape, Color.lerp(Colors.white, tint, c.isDark ? .25 : .18)!.withValues(alpha: c.isDark ? .3 : .9))))),
-                    // التبويبات
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: kDockLift,
-                      height: _tabsHeight,
-                      child: Row(children: [
-                        for (var i = 0; i < n; i++)
-                          Expanded(
-                            child: Semantics(
-                              selected: i == selectedIndex,
-                              button: true,
-                              label: tabs[i].label,
-                              child: ExcludeSemantics(child: _TabCell(tab: tabs[i], selected: i == selectedIndex)),
-                            ),
-                          ),
-                      ]),
-                    ),
-                    // الكرة المتوهجة: بتنزلق جوه النتوء وبتندمج مع الشريط
-                    Positioned(
-                      left: shape.x - _ballR,
-                      top: kDockLift + 9 - _ballR,
-                      width: _ballR * 2,
-                      height: _ballR * 2,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color.lerp(hue, Colors.white, .3)!, hue, Color.lerp(hue, Colors.black, .14)!],
-                            ),
-                            border: Border.all(color: Colors.white.withValues(alpha: .5), width: 1.2),
-                            boxShadow: [BoxShadow(color: hue.withValues(alpha: .5), blurRadius: 12, spreadRadius: -1, offset: const Offset(0, 3))],
-                          ),
-                          child: Stack(alignment: Alignment.center, children: [
-                            // لمعة دائرية ناعمة من فوق (مش مستطيل)
-                            Positioned(
-                              top: 3,
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: RadialGradient(colors: [Colors.white.withValues(alpha: .55), Colors.white.withValues(alpha: .18), Colors.white.withValues(alpha: 0)], stops: const [0, .55, 1]),
-                                ),
+                          for (var i = 0; i < n; i++)
+                            AnimatedPositionedDirectional(
+                              duration: dur,
+                              curve: curve,
+                              start: xs[i],
+                              width: wts[i] / total * u,
+                              top: 0,
+                              bottom: 0,
+                              child: Semantics(
+                                selected: i == selectedIndex,
+                                button: true,
+                                label: tabs[i].label,
+                                child: ExcludeSemantics(child: _TabCell(tab: tabs[i], selected: i == selectedIndex)),
                               ),
                             ),
-                            AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              child: KeyedSubtree(
-                                key: ValueKey(selectedIndex),
-                                child: IconTheme(data: IconThemeData(color: onHue, size: 27), child: tabs[selectedIndex].icon),
-                              ),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ),
-                    // اسم التبويب المفتوح تحت الكرة
-                    Positioned(
-                      left: shape.x - 50,
-                      width: 100,
-                      top: kDockLift + 9 + _ballR + 5,
-                      child: IgnorePointer(
-                        child: Text(tabs[selectedIndex].label,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            style: TextStyle(fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w800, color: hue)),
-                      ),
-                    ),
-                  ]),
+                        ]),
+                      );
+                    }),
+                  ),
                 ),
-              );
-            },
-          );
-        }),
+              ),
+            ),
+            if (hasAction) ...[
+              const SizedBox(width: kOrbGap),
+              Semantics(
+                button: true,
+                label: widget.actionLabel,
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.onAction?.call();
+                    },
+                    child: _GlowOrb(hue: c.accent, dark: c.isDark, icon: widget.actionIcon!),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
       ]),
     );
   }
 }
 
-const _ballR = 26.0;
+/// قطر الزرار الدايري، والمسافة بينه وبين الشريط، ووزن عرض التبويب المفتوح (الثلج بيحتاجهم عشان يظبط مكانه).
+const _orb = 68.0;
+const kOrbGap = 10.0, kNavSelectedWeight = 2.0;
+
+/// الزرار الدايري الزجاجي: حلقة زجاج شفافة بحد أبيض، وجواها كرة بلون الثيم متدرّجة وفيها حبيبات لامعة ولمعة من فوق،
+/// ووهج ناعم تحتها.
+class _GlowOrb extends StatelessWidget {
+  const _GlowOrb({required this.hue, required this.dark, required this.icon});
+  final Color hue;
+  final bool dark;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final onHue = ThemeData.estimateBrightnessForColor(hue) == Brightness.dark ? Colors.white : const Color(0xFF1B1405);
+    final light = Color.lerp(hue, Colors.white, .34)!;
+    final mid = hue;
+    final deep = Color.lerp(hue, Colors.black, dark ? .2 : .14)!;
+    return SizedBox(
+      width: _orb,
+      height: _orb,
+      child: DecoratedBox(
+        // الحلقة الخارجية الزجاجية + الوهج
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: dark ? .08 : .3),
+          border: Border.all(color: Colors.white.withValues(alpha: dark ? .22 : .85), width: 1.2),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: dark ? .35 : .08), blurRadius: 14, offset: const Offset(0, 6)),
+            BoxShadow(color: hue.withValues(alpha: dark ? .55 : .5), blurRadius: 30, spreadRadius: -6, offset: const Offset(0, 14)),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(center: const Alignment(0, -.25), radius: .95, colors: [light, mid, deep], stops: const [0, .6, 1]),
+              border: Border.all(color: Colors.white.withValues(alpha: .5), width: 1),
+            ),
+            child: ClipOval(
+              child: Stack(alignment: Alignment.center, children: [
+                // حبيبات لامعة دقيقة
+                Positioned.fill(child: CustomPaint(painter: _GrainPainter(seed: hue.toARGB32()))),
+                // لمعة دايرية ناعمة من فوق
+                Positioned(
+                  top: 2,
+                  child: Container(
+                    width: 30,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.all(Radius.elliptical(15, 10)),
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .5), Colors.white.withValues(alpha: 0)]),
+                    ),
+                  ),
+                ),
+                IconTheme(data: IconThemeData(color: onHue, size: 24), child: icon),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// حبيبات ناعمة (نقط صغيرة فاتحة وغامقة) بتدّي الكرة ملمس رملي لامع. ثابتة (seed) عشان مترمرمش.
+class _GrainPainter extends CustomPainter {
+  _GrainPainter({required this.seed});
+  final int seed;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = math.Random(seed);
+    final light = Paint()..color = Colors.white.withValues(alpha: .55);
+    final dim = Paint()..color = Colors.black.withValues(alpha: .12);
+    for (var i = 0; i < 170; i++) {
+      final p = Offset(r.nextDouble() * size.width, r.nextDouble() * size.height);
+      canvas.drawCircle(p, .35 + r.nextDouble() * .45, i % 4 == 0 ? dim : light);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GrainPainter o) => o.seed != seed;
+}
 
 /// المساحة اللي الشريط السفلي بياخدها من تحت المحتوى: الصفحات بتزودها على آخر السكرول
 /// عشان المحتوى يمتد تحت الزجاج المغبّش وآخر عنصر مايستخباش ورا الشريط.
@@ -487,74 +560,8 @@ class DockInset extends InheritedWidget {
   bool updateShouldNotify(DockInset old) => old.bottom != bottom;
 }
 
-/// ارتفاع منطقة النتوء فوق الشريط (الكرة بتبرز فيها).
-const kDockLift = 22.0;
-
-/// شكل الشريط: كبسولة وفوقها نتوء دائري متحاذي مع الكرة (حلقة بعرض ٥ منها)، وبينه وبين سطح الشريط تقوّس ناعم.
-class _DockShape {
-  const _DockShape({required this.width, required this.cell, required this.cx});
-  final double width, cell, cx;
-
-  static const ringR = _ballR + 5; // نصف قطر النتوء حوالين الكرة
-  static const fillet = 12.0; // تقوّس الوصلة مع سطح الشريط
-
-  /// مركز النتوء والكرة: بيتحبس عشان الوصلة تبدأ بعد زاوية الشريط المدوّرة.
-  double get x => cx.clamp(70.0, width - 70.0);
-
-  Path path() {
-    const t = kDockLift, cy = t + 9.0;
-    final bar = Path()..addRRect(RRect.fromLTRBR(0, t, width, t + _tabsHeight, const Radius.circular(32)));
-    final x = this.x;
-    // نقط التماس: الوصلة مع سطح الشريط، والوصلة مع دايرة النتوء
-    const dy = fillet + (cy - t); // بُعد مركز الوصلة رأسياً عن مركز النتوء
-    final dx = math.sqrt((ringR + fillet) * (ringR + fillet) - dy * dy);
-    final kx = ringR * dx / (ringR + fillet), ky = ringR * dy / (ringR + fillet);
-    final bump = Path()
-      ..moveTo(x - dx, t + 6)
-      ..lineTo(x - dx, t)
-      ..arcToPoint(Offset(x - kx, cy - ky), radius: const Radius.circular(fillet), clockwise: false)
-      ..arcToPoint(Offset(x + kx, cy - ky), radius: const Radius.circular(ringR), clockwise: true)
-      ..arcToPoint(Offset(x + dx, t), radius: const Radius.circular(fillet), clockwise: false)
-      ..lineTo(x + dx, t + 6)
-      ..close();
-    return Path.combine(PathOperation.union, bar, bump);
-  }
-}
-
-class _DockClipper extends CustomClipper<Path> {
-  _DockClipper(this.shape);
-  final _DockShape shape;
-  @override
-  Path getClip(Size size) => shape.path();
-  @override
-  bool shouldReclip(_DockClipper o) => o.shape.cx != shape.cx || o.shape.width != shape.width;
-}
-
-class _ShadowPainter extends CustomPainter {
-  _ShadowPainter(this.shape, this.color);
-  final _DockShape shape;
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(shape.path().shift(const Offset(0, 10)), Paint()..color = color..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18));
-  }
-
-  @override
-  bool shouldRepaint(_ShadowPainter o) => o.shape.cx != shape.cx || o.color != color;
-}
-
-class _RimPainter extends CustomPainter {
-  _RimPainter(this.shape, this.color);
-  final _DockShape shape;
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(shape.path(), Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.2);
-  }
-
-  @override
-  bool shouldRepaint(_RimPainter o) => o.shape.cx != shape.cx || o.color != color;
-}
+/// الزيادة في ارتفاع صف الشريط عن الكبسولة (الزرار الدايري أكبر منها شوية).
+const kDockLift = (_orb - _tabsHeight) / 2;
 
 class _TabCell extends StatelessWidget {
   const _TabCell({required this.tab, required this.selected});
@@ -564,27 +571,28 @@ class _TabCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (selected) return const SizedBox.shrink(); // أيقونته واسمه في الكرة
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-        ...[
-          Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            IconTheme(data: IconThemeData(color: c.textSoft, size: 24), child: tab.icon),
-            if (tab.badge)
-              PositionedDirectional(
-                end: -3,
-                top: -2,
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.card, width: 1.5)),
-                ),
+    final color = selected ? c.text : c.textFaint;
+    return Center(
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          IconTheme(data: IconThemeData(color: color, size: 24), child: tab.icon),
+          if (tab.badge && !selected)
+            PositionedDirectional(
+              end: -3,
+              top: -2,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.card, width: 1.5)),
               ),
-          ]),
-          const SizedBox(height: 3),
+            ),
+        ]),
+        if (selected) ...[
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(tab.label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.text)),
+          ),
         ],
-        Text(tab.label, maxLines: 1, style: TextStyle(fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w500, color: c.textSoft)),
       ]),
     );
   }

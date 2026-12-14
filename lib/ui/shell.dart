@@ -747,7 +747,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                         listenable: RadioPlayer.instance,
                         builder: (context, _) {
                           final p = RadioPlayer.instance;
-                          final mini = DockPlayer.visible(p) ? DockPlayer.height + kDockLift : 0.0;
+                          final mini = DockPlayer.visible(p) ? DockPlayer.height + 10 : 0.0;
                           // المحتوى ممتد لحد حافة الشاشة تحت الكبسولة الزجاجية (عشان التغبيش يبان)،
                           // والصفحات بتزوّد DockInset على آخر السكرول
                           return DockInset(
@@ -793,7 +793,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     !_splash &&
                     AppSettings.instance.snow &&
                     SnowSeason.active(_today);
-                final mini = DockPlayer.visible(RadioPlayer.instance) ? DockPlayer.height + kDockLift : 0.0;
+                final mini = DockPlayer.visible(RadioPlayer.instance) ? DockPlayer.height + 10 : 0.0;
                 return Offstage(
                   offstage: !show,
                   child: TickerMode(
@@ -853,6 +853,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 onTabReselected: _toTop,
                 onTabLongPress: _shortcuts,
                 onTapAt: SnowController.burst,
+                actionIcon: const AppIconView(AppIcon.prayer),
+                actionLabel: 'الصلوات',
+                onAction: () => _open(const PrayersOverlay()),
               )),
             ),
           ],
