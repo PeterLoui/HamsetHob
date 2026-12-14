@@ -231,7 +231,7 @@ const _tabsHeight = 64.0;
 /// الشريط عايم: هامش جانبي ومسافة من تحت (فوق منطقة النظام).
 const kDockInset = 14.0, kDockGap = 10.0;
 
-/// الشريط السفلي: كبسولة زجاج مغبّش عايمة بأطراف مدوّرة، وورا الزجاج ضوء متوهّج بينزلق تحت التبويب المفتوح.
+/// الشريط السفلي: كبسولة زجاج مغبّش عايمة، والتبويب المفتوح كبسولة زجاج ملوّن لامع بتنزلق وبتتمدّد (أيقونة واسم).
 /// الصف الأول (لو فيه صوت شغال) شريط المشغّل بخط تقدّم، وتحته التبويبات: الأيقونة والاسم ظاهرين دايماً.
 /// اللمس على أي مكان في خانة التبويب بيفتحه، وسحب الإصبع على الصف بيمرّ بين التبويبات.
 class BottomNavBar extends StatefulWidget {
@@ -266,34 +266,24 @@ class BottomNavBar extends StatefulWidget {
   State<BottomNavBar> createState() => _BottomNavBarState();
 }
 
-class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderStateMixin {
+class _BottomNavBarState extends State<BottomNavBar> {
   int get selectedIndex => widget.selectedIndex;
   List<NavTab> get tabs => widget.tabs;
 
-  // الضوء ورا الزجاج بيتنفّس ببطء زي لهب الشمعة
-  late final _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800));
+  /// وزن عرض كل تبويب: المفتوح أعرض (أيقونة واسم جوه كبسولة زجاجية ملوّنة)، والباقي أيقونة بس.
+  List<double> get _weights => [for (var i = 0; i < tabs.length; i++) i == selectedIndex ? 2.3 : 1.0];
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-      if (!still) _breath.repeat(reverse: true);
-    });
-  }
-
-  @override
-  void dispose() {
-    _breath.dispose();
-    super.dispose();
-  }
-
-  /// التبويب تحت نقطة [dx] من عرض الصف [width] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي).
+  /// التبويب تحت نقطة [dx] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي) حسب العروض الحالية.
   int _indexAt(double dx, double width, bool rtl) {
-    final f = (dx / width).clamp(0.0, .9999);
-    final i = (f * tabs.length).floor();
-    return rtl ? tabs.length - 1 - i : i;
+    final x = (rtl ? width - dx : dx).clamp(0.0, width - .01);
+    final w = _weights;
+    final total = w.fold(0.0, (a, b) => a + b);
+    var acc = 0.0;
+    for (var i = 0; i < w.length; i++) {
+      acc += w[i] / total * width;
+      if (x < acc) return i;
+    }
+    return w.length - 1;
   }
 
   void _pick(double dx, double width, bool rtl) {
@@ -309,109 +299,155 @@ class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderSt
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final safe = MediaQuery.paddingOf(context).bottom;
     final n = tabs.length;
-    const radius = 34.0;
-    final glass = c.isDark ? const Color(0xFF1A1814) : const Color(0xFFFFFBF2);
+    const radius = 34.0, pad = 7.0;
+    final glass = c.isDark ? const Color(0xFF1A1814) : const Color(0xFFFFFFFF);
+    final hue = c.isDark ? c.navGlow : const Color(0xFFE8183F);
     return Padding(
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
       child: DecoratedBox(
         // الظل برّه القصّ عشان مايتقصش
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .5 : .16), blurRadius: 26, offset: const Offset(0, 10)),
-          ],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .5 : .14), blurRadius: 26, offset: const Offset(0, 10))],
         ),
-        child: LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth;
-          final cell = w / n;
-          final sel = selectedIndex;
-          return Stack(clipBehavior: Clip.none, children: [
-            // الضوء: ورا اللوح الزجاج، بينزلق تحت التبويب المفتوح، والزجاج بيدوّبه ويشتّته
-            AnimatedBuilder(
-              animation: _breath,
-              builder: (context, _) {
-                final g = .82 + .18 * Curves.easeInOut.transform(_breath.value);
-                return Positioned.fill(
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    AnimatedPositionedDirectional(
-                      duration: const Duration(milliseconds: 380),
-                      curve: Curves.easeOutCubic,
-                      start: sel * cell + cell / 2 - 80,
-                      bottom: -22,
-                      width: 160,
-                      height: 118,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(colors: [
-                              c.navGlow.withValues(alpha: (c.isDark ? 1.0 : .95) * g),
-                              c.navGlow.withValues(alpha: (c.isDark ? .55 : .48) * g),
-                              c.navGlow.withValues(alpha: 0),
-                            ], stops: const [0, .6, 1]),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ]),
-                );
-              },
-            ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [glass.withValues(alpha: c.isDark ? .52 : .62), glass.withValues(alpha: c.isDark ? .38 : .44)],
-                    ),
-                    borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(color: Colors.white.withValues(alpha: c.isDark ? .14 : .75), width: 1),
-                  ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (widget.above != null) widget.above!,
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: (d) {
-                        widget.onTapAt?.call(d.globalPosition);
-                        final i = _indexAt(d.localPosition.dx, w, rtl);
-                        if (i == selectedIndex) {
-                          widget.onTabReselected?.call(i);
-                        } else {
-                          _pick(d.localPosition.dx, w, rtl);
-                        }
-                      },
-                      onLongPressStart: (d) {
-                        if (widget.onTabLongPress == null) return;
-                        HapticFeedback.mediumImpact();
-                        widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
-                      },
-                      onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
-                      onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
-                      child: SizedBox(
-                        height: _tabsHeight,
-                        child: Row(children: [
-                          for (var i = 0; i < n; i++)
-                            Expanded(
-                              child: Semantics(
-                                selected: i == sel,
-                                button: true,
-                                label: tabs[i].label,
-                                child: ExcludeSemantics(child: _TabCell(tab: tabs[i], selected: i == sel)),
-                              ),
-                            ),
-                        ]),
-                      ),
-                    ),
-                  ]),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [glass.withValues(alpha: c.isDark ? .55 : .78), glass.withValues(alpha: c.isDark ? .40 : .58)],
                 ),
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(color: Colors.white.withValues(alpha: c.isDark ? .16 : .9), width: 1.2),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (widget.above != null) widget.above!,
+                LayoutBuilder(builder: (context, box) {
+                  final w = box.maxWidth;
+                  final u = w - pad * 2;
+                  final wts = _weights;
+                  final total = wts.fold(0.0, (a, b) => a + b);
+                  final xs = <double>[];
+                  var acc = pad;
+                  for (final k in wts) {
+                    xs.add(acc);
+                    acc += k / total * u;
+                  }
+                  const dur = Duration(milliseconds: 380);
+                  const curve = Curves.easeOutCubic;
+                  final sw = wts[selectedIndex] / total * u;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) {
+                      widget.onTapAt?.call(d.globalPosition);
+                      final i = _indexAt(d.localPosition.dx, w, rtl);
+                      if (i == selectedIndex) {
+                        widget.onTabReselected?.call(i);
+                      } else {
+                        _pick(d.localPosition.dx, w, rtl);
+                      }
+                    },
+                    onLongPressStart: (d) {
+                      if (widget.onTabLongPress == null) return;
+                      HapticFeedback.mediumImpact();
+                      widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
+                    },
+                    onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
+                    onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
+                    child: SizedBox(
+                      height: _tabsHeight,
+                      child: Stack(children: [
+                        // كبسولة التبويب المفتوح: زجاج ملوّن لامع، بتنزلق وبتتمدّد
+                        AnimatedPositionedDirectional(
+                          duration: dur,
+                          curve: curve,
+                          start: xs[selectedIndex],
+                          width: sw,
+                          top: 7,
+                          bottom: 7,
+                          child: _GlassPill(hue: hue, dark: c.isDark),
+                        ),
+                        for (var i = 0; i < n; i++)
+                          AnimatedPositionedDirectional(
+                            duration: dur,
+                            curve: curve,
+                            start: xs[i],
+                            width: wts[i] / total * u,
+                            top: 0,
+                            bottom: 0,
+                            child: Semantics(
+                              selected: i == selectedIndex,
+                              button: true,
+                              label: tabs[i].label,
+                              child: ExcludeSemantics(child: _TabCell(tab: tabs[i], selected: i == selectedIndex)),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  );
+                }),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// كبسولة زجاجية ملوّنة: تدرّج لامع، حافة مضيئة، لمعة من فوق، وبقعة أغمق متغبّشة جواها زي انكسار الضوء.
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({required this.hue, required this.dark});
+  final Color hue;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = Color.lerp(hue, Colors.white, .22)!;
+    final bottom = Color.lerp(hue, Colors.black, dark ? .30 : .18)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(40),
+        boxShadow: [BoxShadow(color: hue.withValues(alpha: dark ? .55 : .45), blurRadius: 22, spreadRadius: -2, offset: const Offset(0, 6))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(40),
+        child: Stack(fit: StackFit.expand, children: [
+          DecoratedBox(
+            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom])),
+          ),
+          // بقعة داكنة متغبّشة (انكسار)
+          Positioned(
+            right: -10,
+            bottom: -14,
+            width: 70,
+            height: 40,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: DecoratedBox(decoration: BoxDecoration(color: Color.lerp(hue, Colors.black, .45)!.withValues(alpha: .55), shape: BoxShape.circle)),
+            ),
+          ),
+          // لمعة من فوق
+          Positioned(
+            left: 10,
+            right: 10,
+            top: 2,
+            height: 16,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .38), Colors.white.withValues(alpha: 0)]),
               ),
             ),
-          ]);
-        }),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(40), border: Border.all(color: Colors.white.withValues(alpha: .55), width: 1.2)),
+          ),
+        ]),
       ),
     );
   }
@@ -425,35 +461,32 @@ class _TabCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // المفتوح: بلون الضوء اللي وراه (الغامق في الفاتح عشان يبان على الزجاج)
-    final on = c.isDark ? c.navGlow : c.accent;
-    final color = selected ? on : c.textFaint;
-    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-        AnimatedScale(
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutBack,
-          scale: selected ? 1.12 : 1,
-          child: IconTheme(data: IconThemeData(color: color, size: 24), child: tab.icon),
-        ),
-        if (tab.badge)
-          PositionedDirectional(
-            end: -5,
-            top: -2,
-            child: Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.card, width: 1.5)),
+    // فوق الكبسولة الملوّنة: أبيض في الفاتح، وغامق على الأصفر في الداكن
+    final on = c.isDark ? const Color(0xFF1A1405) : Colors.white;
+    final color = selected ? on : c.textSoft;
+    return Center(
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          IconTheme(data: IconThemeData(color: color, size: 24), child: tab.icon),
+          if (tab.badge && !selected)
+            PositionedDirectional(
+              end: -3,
+              top: -2,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.card, width: 1.5)),
+              ),
             ),
+        ]),
+        if (selected) ...[
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(tab.label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on)),
           ),
+        ],
       ]),
-      const SizedBox(height: 3),
-      AnimatedDefaultTextStyle(
-        duration: const Duration(milliseconds: 200),
-        style: TextStyle(fontSize: 11, height: 1.1, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? c.text : c.textFaint),
-        child: Text(tab.label, maxLines: 1),
-      ),
-    ]);
+    );
   }
 }
 
