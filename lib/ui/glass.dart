@@ -293,6 +293,8 @@ class _BottomNavBarState extends State<BottomNavBar> {
     final hue = c.isDark ? c.navGlow : const Color(0xFFE8183F);
     final onHue = c.isDark ? const Color(0xFF241A04) : Colors.white;
     final glass = c.isDark ? const Color(0xFF1A1814) : Colors.white;
+    final tint = c.isDark ? c.navGlow : c.accent;
+    Color tinted(double k) => Color.lerp(glass, tint, k)!;
     return Padding(
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -374,17 +376,18 @@ class _BottomNavBarState extends State<BottomNavBar> {
                           filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
+                              // زجاج مغبّش مصبوغ بلون الثيم (الأحمر الطوبي في الفاتح، والدهبي في الداكن)
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [glass.withValues(alpha: c.isDark ? .55 : .7), glass.withValues(alpha: c.isDark ? .4 : .5)],
+                                colors: [tinted(c.isDark ? .16 : .2).withValues(alpha: c.isDark ? .55 : .62), tinted(c.isDark ? .24 : .3).withValues(alpha: c.isDark ? .42 : .46)],
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _RimPainter(shape, Colors.white.withValues(alpha: c.isDark ? .22 : .95))))),
+                    Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _RimPainter(shape, Color.lerp(Colors.white, tint, c.isDark ? .25 : .18)!.withValues(alpha: c.isDark ? .3 : .9))))),
                     // التبويبات
                     Positioned(
                       left: 0,

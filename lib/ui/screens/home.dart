@@ -485,7 +485,7 @@ class SaintBackdropLayer extends StatelessWidget {
                   stops: [0, .08, .78, 1],
                 ).createShader(r),
                 blendMode: BlendMode.dstIn,
-                child: Opacity(opacity: dimmed ? .28 : .3, child: photo),
+                child: Opacity(opacity: dimmed ? .4 : .46, child: photo),
               ),
             ),
           ),

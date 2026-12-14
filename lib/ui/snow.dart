@@ -75,6 +75,26 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
   bool _seeded = false;
   bool _still = false;
 
+  /// الثلج بيتجمّع على الشريط بس: من بعد زاويته الشمال لحد النتوء بتاع التبويب المفتوح (الرئيسية)، مش على عرض الشاشة كله.
+  (double, double) get _span {
+    final cell = (_size.width - 28) / 4;
+    return (14.0 + 24, _size.width - 30 - cell * 1.12);
+  }
+
+  bool _on(int col) {
+    final (x0, x1) = _span;
+    final x = (col + .5) * (_size.width / _cols);
+    return x >= x0 && x <= x1;
+  }
+
+  /// تلاشي الثلج عند طرفي التجمّع عشان يبان مستدير مش مقصوص.
+  double _taper(int col) {
+    final (x0, x1) = _span;
+    final x = (col + .5) * (_size.width / _cols);
+    final t = math.min((x - x0) / 28, (x1 - x) / 28).clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
+
   double get _maxPile => widget.dark ? 20 : 22;
   int get _count => widget.dark ? 100 : 80;
 
@@ -147,7 +167,7 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
     }
     // بداية فيها شوية ثلج متجمّع، عشان الشكل يبان من أول لحظة
     for (var i = 0; i < _cols; i++) {
-      _pile[i] = _maxPile * .55 * (.65 + .35 * math.sin(i * .3));
+      _pile[i] = _on(i) ? _maxPile * .55 * (.65 + .35 * math.sin(i * .3)) : 0;
     }
   }
 
@@ -194,8 +214,11 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
       if (f.x < -10) f.x = _size.width + 10;
       if (f.x > _size.width + 10) f.x = -10;
       final col = (f.x / cw).floor().clamp(0, _cols - 1);
-      if (f.y >= floorY - _pile[col] - f.r * .4) {
-        _pile[col] = math.min(_maxPile, _pile[col] + f.r * land);
+      final on = _on(col);
+      // برّه الشريط: الندفة بتختفي عند خط الشريط (فوق النتوء أعلى بشوية) من غير تجمّع
+      final limit = on ? floorY - _pile[col] - f.r * .4 : floorY - (col * cw > _span.$2 ? 20 : 2);
+      if (f.y >= limit) {
+        if (on) _pile[col] = math.min(_maxPile, _pile[col] + f.r * land);
         if (widget.dark && _rng.nextDouble() < .5) {
           final ti = (f.x / (_size.width / 4)).floor().clamp(0, 3);
           _caps[ti] = math.min(7, _caps[ti] + .05);
@@ -216,6 +239,9 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
           _pile[i + 1] += m;
         }
       }
+    }
+    for (var i = 0; i < _cols; i++) {
+      if (!_on(i)) _pile[i] = 0;
     }
     for (final b in _bursts) {
       b.t += dt;
@@ -283,14 +309,23 @@ class _SnowPainter extends CustomPainter {
       canvas.drawCircle(Offset(f.x, f.y), f.r, core);
     }
 
-    // الثلج المتجمّع
-    final path = Path()..moveTo(0, floorY + 3);
+    // الثلج المتجمّع: على الشريط بس، بطرفين مستديرين
+    final path = Path();
+    var first = -1, last = -1;
     for (var i = 0; i < _SnowLayerState._cols; i++) {
-      path.lineTo(i * cw + cw / 2, floorY - s._pile[i]);
+      if (!s._on(i)) continue;
+      if (first < 0) first = i;
+      last = i;
     }
-    path
-      ..lineTo(size.width, floorY + 3)
-      ..close();
+    if (first >= 0) {
+      path.moveTo(first * cw, floorY + 3);
+      for (var i = first; i <= last; i++) {
+        path.lineTo(i * cw + cw / 2, floorY - s._pile[i] * s._taper(i));
+      }
+      path
+        ..lineTo((last + 1) * cw, floorY + 3)
+        ..close();
+    }
     final top = floorY - s._maxPile;
     canvas.drawShadow(path, dark ? const Color(0xAAA0BEFF) : const Color(0x886E8CB9), 3, false);
     canvas.drawPath(
