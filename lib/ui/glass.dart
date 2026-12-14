@@ -375,14 +375,14 @@ class _BottomNavBarState extends State<BottomNavBar> {
                       child: ClipPath(
                         clipper: _DockClipper(shape),
                         child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                          filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               // زجاج مغبّش مصبوغ بلون الثيم (الأحمر الطوبي في الفاتح، والدهبي في الداكن)
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [tinted(c.isDark ? .16 : .2).withValues(alpha: c.isDark ? .55 : .62), tinted(c.isDark ? .24 : .3).withValues(alpha: c.isDark ? .42 : .46)],
+                                colors: [tinted(c.isDark ? .16 : .2).withValues(alpha: c.isDark ? .72 : .8), tinted(c.isDark ? .24 : .3).withValues(alpha: c.isDark ? .6 : .66)],
                               ),
                             ),
                           ),
