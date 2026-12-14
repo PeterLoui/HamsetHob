@@ -426,15 +426,15 @@ class _BottomNavBarState extends State<BottomNavBar> {
                             boxShadow: [BoxShadow(color: hue.withValues(alpha: .6), blurRadius: 24, spreadRadius: 0, offset: const Offset(0, 4))],
                           ),
                           child: Stack(alignment: Alignment.center, children: [
-                            // لمعة صغيرة من فوق
+                            // لمعة دائرية ناعمة من فوق (مش مستطيل)
                             Positioned(
-                              top: 4,
+                              top: 3,
                               child: Container(
-                                width: 30,
-                                height: 11,
+                                width: 28,
+                                height: 28,
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: .45), Colors.white.withValues(alpha: 0)]),
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(colors: [Colors.white.withValues(alpha: .55), Colors.white.withValues(alpha: .18), Colors.white.withValues(alpha: 0)], stops: const [0, .55, 1]),
                                 ),
                               ),
                             ),
