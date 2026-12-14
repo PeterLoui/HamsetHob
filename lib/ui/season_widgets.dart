@@ -26,7 +26,7 @@ class SeasonSky extends StatefulWidget {
   const SeasonSky({super.key, required this.height, this.starX = .5, this.starY = 62, this.kind = SkyKind.nativity, this.tint, this.showStar = true});
   final double height;
 
-  /// نجمة بيت لحم (والوهج وراها): في موسم الميلاد بتظهر يوم العيد بس.
+  /// نجمة بيت لحم: في موسم الميلاد بتظهر يوم العيد بس (الوهج الدافي ورا الرأس بيفضل طول الموسم).
   final bool showStar;
   final SkyKind kind;
 
@@ -90,7 +90,8 @@ class _SkyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // وهج دافي من ورا النجمة
     final star = Offset(size.width * starX, starY);
-    if (showStar || kind == SkyKind.lent || kind == SkyKind.passion) canvas.drawCircle(
+    // الوهج الدافي بيفضل طول الموسم (النجمة نفسها هي اللي بتظهر يوم العيد بس)
+    canvas.drawCircle(
       star,
       size.width * .6,
       Paint()
