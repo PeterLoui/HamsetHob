@@ -77,8 +77,8 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
 
   /// الثلج بيتجمّع على الشريط بس: من بعد زاويته الشمال لحد النتوء بتاع التبويب المفتوح (الرئيسية)، مش على عرض الشاشة كله.
   (double, double) get _span {
-    // الكبسولة من هامش ١٤ لحد الزرار الدايري (٦٨ + ١٠ مسافة) على الشمال؛ وبنبعد ٢٤ عن زواياها المدوّرة
-    return (14.0 + 78 + 24, _size.width - 14 - 24);
+    // الكبسولة من هامش ١٤ لحد زرار البحث (٦٤ + ١٠ مسافة) على الشمال؛ وبنبعد ٢٤ عن زواياها المدوّرة
+    return (14.0 + 74 + 24, _size.width - 14 - 24);
   }
 
   bool _on(int col) {
@@ -348,11 +348,10 @@ class _SnowPainter extends CustomPainter {
     // قبعات ثلج فوق أيقونات الشريط (بالليل بس)
     if (dark) {
       final cap = Paint()..color = const Color(0xFFEEF4FF);
-      // الكبسولة من ١٤ لحد الزرار الدايري، والرئيسية مفتوحة (وزنها ٢): القبعات على الأيقونات التلاتة التانية
-      final u = size.width - 28 - 78 - 14;
-      final unit = u / 5;
+      // الكبسولة من ١٤ لحد زرار البحث، والرئيسية مفتوحة (الكرة): القبعات على الأيقونات التلاتة التانية
+      final cell = (size.width - 28 - 74) / 4;
       for (var i = 1; i < 4; i++) {
-        final cx = size.width - 14 - 7 - (2 + (i - 1) + .5) * unit; // RTL: الأول على اليمين
+        final cx = size.width - 14 - (i + .5) * cell; // RTL: الأول على اليمين
         final w = 12 + s._caps[i] * 1.2, h = 2 + s._caps[i] * .9;
         canvas.drawArc(Rect.fromCenter(center: Offset(cx, floorY + 20), width: w * 2, height: h * 2), math.pi, math.pi, true, cap);
       }
