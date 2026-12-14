@@ -772,7 +772,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 ),
                 Positioned.fill(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
+                    duration: Duration(milliseconds: top is SearchOverlay ? 520 : 250),
+                    reverseDuration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.linear,
+                    switchOutCurve: Curves.linear,
+                    // البحث بيطلع من تحت (من زرار البحث) بقفزة مرنة pop-up، والباقي fade عادي
+                    transitionBuilder: (child, anim) {
+                      final isSearch = (child.key as ValueKey?)?.value is SearchOverlay;
+                      if (!isSearch) return FadeTransition(opacity: anim, child: child);
+                      final pop = CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
+                      return FadeTransition(
+                        opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .4)),
+                        child: AnimatedBuilder(
+                          animation: pop,
+                          builder: (_, c) => Transform.translate(
+                            offset: Offset(0, (1 - pop.value) * MediaQuery.sizeOf(context).height * .55),
+                            child: Transform.scale(scale: .88 + .12 * pop.value, alignment: Alignment.bottomLeft, child: c),
+                          ),
+                          child: child,
+                        ),
+                      );
+                    },
                     child: top != null
                         ? KeyedSubtree(key: ValueKey(top), child: _overlayBody(top))
                         : const SizedBox.shrink(key: ValueKey('none')),

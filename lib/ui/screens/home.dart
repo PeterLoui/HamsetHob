@@ -209,8 +209,6 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(children: [
           _TopButton(icon: Icons.calendar_month_outlined, tooltip: 'النتيجة والتقويم', onTap: widget.onOpenCalendar),
           const SizedBox(width: 8),
-          _TopButton(icon: Icons.search, tooltip: 'بحث', onTap: widget.onOpenSearch),
-          const SizedBox(width: 8),
           _TopButton(icon: Icons.favorite_border, tooltip: 'المفضلة', onTap: widget.onOpenFavorites),
         ]),
         const SizedBox(height: 12),
