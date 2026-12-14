@@ -314,7 +314,9 @@ class _SnowPainter extends CustomPainter {
     if (dark) {
       final cap = Paint()..color = const Color(0xFFEEF4FF);
       for (var i = 0; i < 4; i++) {
-        final cx = size.width / 4 * (3 - i) + size.width / 8;
+        // الشريط عايم بهامش ١٤ من الجنبين (kDockInset)
+        final cell = (size.width - 28) / 4;
+        final cx = 14 + cell * (3 - i) + cell / 2;
         final w = 12 + s._caps[i] * 1.2, h = 2 + s._caps[i] * .9;
         canvas.drawArc(Rect.fromCenter(center: Offset(cx, floorY + 13), width: w * 2, height: h * 2), math.pi, math.pi, true, cap);
       }

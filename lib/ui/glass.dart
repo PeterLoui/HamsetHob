@@ -224,11 +224,14 @@ class NavTab {
 }
 
 /// ارتفاع صف التبويبات في الشريط السفلي بدون مساحة النظام (وبدون شريط المشغّل لو ظاهر).
-double bottomBarHeight(BuildContext context) => _tabsHeight;
+double bottomBarHeight(BuildContext context) => _tabsHeight + kDockGap;
 
 const _tabsHeight = 64.0;
 
-/// الشريط السفلي: لوح مسطّح ملتصق بالحافة السفلية، والتبويب المفتوح وهج شمعة بيرمش ورا أيقونته.
+/// الشريط عايم: هامش جانبي ومسافة من تحت (فوق منطقة النظام).
+const kDockInset = 14.0, kDockGap = 10.0;
+
+/// الشريط السفلي: كبسولة زجاج مغبّش عايمة بأطراف مدوّرة، وورا الزجاج ضوء متوهّج بينزلق تحت التبويب المفتوح.
 /// الصف الأول (لو فيه صوت شغال) شريط المشغّل بخط تقدّم، وتحته التبويبات: الأيقونة والاسم ظاهرين دايماً.
 /// اللمس على أي مكان في خانة التبويب بيفتحه، وسحب الإصبع على الصف بيمرّ بين التبويبات.
 class BottomNavBar extends StatefulWidget {
@@ -263,9 +266,28 @@ class BottomNavBar extends StatefulWidget {
   State<BottomNavBar> createState() => _BottomNavBarState();
 }
 
-class _BottomNavBarState extends State<BottomNavBar> {
+class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderStateMixin {
   int get selectedIndex => widget.selectedIndex;
   List<NavTab> get tabs => widget.tabs;
+
+  // الضوء ورا الزجاج بيتنفّس ببطء زي لهب الشمعة
+  late final _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      if (!still) _breath.repeat(reverse: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    super.dispose();
+  }
 
   /// التبويب تحت نقطة [dx] من عرض الصف [width] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي).
   int _indexAt(double dx, double width, bool rtl) {
@@ -287,52 +309,110 @@ class _BottomNavBarState extends State<BottomNavBar> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final safe = MediaQuery.paddingOf(context).bottom;
     final n = tabs.length;
-    return Container(
-      decoration: BoxDecoration(color: c.navBar, border: Border(top: BorderSide(color: c.hairline))),
-      padding: EdgeInsets.only(bottom: safe),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (widget.above != null) widget.above!,
-        LayoutBuilder(builder: (context, box) {
+    const radius = 34.0;
+    final glass = c.isDark ? const Color(0xFF1A1814) : const Color(0xFFFFFBF2);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
+      child: DecoratedBox(
+        // الظل برّه القصّ عشان مايتقصش
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .5 : .16), blurRadius: 26, offset: const Offset(0, 10)),
+          ],
+        ),
+        child: LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) {
-              widget.onTapAt?.call(d.globalPosition);
-              final i = _indexAt(d.localPosition.dx, w, rtl);
-              if (i == selectedIndex) {
-                widget.onTabReselected?.call(i);
-              } else {
-                _pick(d.localPosition.dx, w, rtl);
-              }
-            },
-            onLongPressStart: (d) {
-              if (widget.onTabLongPress == null) return;
-              HapticFeedback.mediumImpact();
-              widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
-            },
-            onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
-            onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
-            child: SizedBox(
-              height: _tabsHeight,
-              child: Stack(children: [
-                Row(children: [
-                  for (var i = 0; i < n; i++)
-                    Expanded(
-                      child: Semantics(
-                        selected: i == selectedIndex,
-                        button: true,
-                        label: tabs[i].label,
-                        child: ExcludeSemantics(
-                            child: _TabCell(
-                                tab: tabs[i], selected: i == selectedIndex)),
+          final cell = w / n;
+          final sel = selectedIndex;
+          return Stack(clipBehavior: Clip.none, children: [
+            // الضوء: ورا اللوح الزجاج، بينزلق تحت التبويب المفتوح، والزجاج بيدوّبه ويشتّته
+            AnimatedBuilder(
+              animation: _breath,
+              builder: (context, _) {
+                final g = .82 + .18 * Curves.easeInOut.transform(_breath.value);
+                return Positioned.fill(
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    AnimatedPositionedDirectional(
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeOutCubic,
+                      start: sel * cell + cell / 2 - 80,
+                      bottom: -22,
+                      width: 160,
+                      height: 118,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(colors: [
+                              c.navGlow.withValues(alpha: (c.isDark ? 1.0 : .95) * g),
+                              c.navGlow.withValues(alpha: (c.isDark ? .55 : .48) * g),
+                              c.navGlow.withValues(alpha: 0),
+                            ], stops: const [0, .6, 1]),
+                          ),
+                        ),
                       ),
                     ),
-                ]),
-              ]),
+                  ]),
+                );
+              },
             ),
-          );
+            ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [glass.withValues(alpha: c.isDark ? .52 : .62), glass.withValues(alpha: c.isDark ? .38 : .44)],
+                    ),
+                    borderRadius: BorderRadius.circular(radius),
+                    border: Border.all(color: Colors.white.withValues(alpha: c.isDark ? .14 : .75), width: 1),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (widget.above != null) widget.above!,
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (d) {
+                        widget.onTapAt?.call(d.globalPosition);
+                        final i = _indexAt(d.localPosition.dx, w, rtl);
+                        if (i == selectedIndex) {
+                          widget.onTabReselected?.call(i);
+                        } else {
+                          _pick(d.localPosition.dx, w, rtl);
+                        }
+                      },
+                      onLongPressStart: (d) {
+                        if (widget.onTabLongPress == null) return;
+                        HapticFeedback.mediumImpact();
+                        widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
+                      },
+                      onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
+                      onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
+                      child: SizedBox(
+                        height: _tabsHeight,
+                        child: Row(children: [
+                          for (var i = 0; i < n; i++)
+                            Expanded(
+                              child: Semantics(
+                                selected: i == sel,
+                                button: true,
+                                label: tabs[i].label,
+                                child: ExcludeSemantics(child: _TabCell(tab: tabs[i], selected: i == sel)),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ]);
         }),
-      ]),
+      ),
     );
   }
 }
@@ -345,112 +425,35 @@ class _TabCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // المفتوح: بلون الضوء اللي وراه (الغامق في الفاتح عشان يبان على الزجاج)
+    final on = c.isDark ? c.navGlow : c.accent;
+    final color = selected ? on : c.textFaint;
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-        _GlowIcon(on: selected, color: c.navGlow, idle: c.textFaint, child: tab.icon),
+        AnimatedScale(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutBack,
+          scale: selected ? 1.12 : 1,
+          child: IconTheme(data: IconThemeData(color: color, size: 24), child: tab.icon),
+        ),
         if (tab.badge)
           PositionedDirectional(
-            end: 2,
-            top: 1,
+            end: -5,
+            top: -2,
             child: Container(
               width: 9,
               height: 9,
-              decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.navBar, width: 1.5)),
+              decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.card, width: 1.5)),
             ),
           ),
       ]),
-      const SizedBox(height: 2),
-      Text(tab.label,
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-            color: selected ? c.text : c.textFaint,
-          )),
-    ]);
-  }
-}
-
-/// أيقونة التبويب: لما يكون مفتوح بيتلوّن ويطلع وراه وهج ناعم بيرمش ببطء زي لهب الشمعة.
-class _GlowIcon extends StatefulWidget {
-  const _GlowIcon({required this.on, required this.color, required this.idle, required this.child});
-  final bool on;
-  final Color color, idle;
-  final Widget child;
-
-  @override
-  State<_GlowIcon> createState() => _GlowIconState();
-}
-
-class _GlowIconState extends State<_GlowIcon> with SingleTickerProviderStateMixin {
-  late final _flicker = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
-
-  @override
-  void initState() {
-    super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(_GlowIcon old) {
-    super.didUpdateWidget(old);
-    if (old.on != widget.on) _sync();
-  }
-
-  void _sync() {
-    final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
-    if (widget.on && !still) {
-      _flicker.repeat(reverse: true);
-    } else {
-      _flicker.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _flicker.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: widget.on ? 1 : 0),
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOut,
-      builder: (context, t, _) => AnimatedBuilder(
-        animation: _flicker,
-        builder: (context, _) {
-          // الوهج بيتنفّس بين ٨٥٪ و١٠٠٪
-          final g = t * (.85 + .15 * Curves.easeInOut.transform(_flicker.value));
-          return SizedBox(
-            width: 44,
-            height: 30,
-            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-              if (g > 0)
-                Container(
-                  width: 40,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.rectangle,
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: RadialGradient(colors: [
-                      widget.color.withValues(alpha: .34 * g),
-                      widget.color.withValues(alpha: .12 * g),
-                      widget.color.withValues(alpha: 0),
-                    ], stops: const [0, .55, 1]),
-                    boxShadow: [BoxShadow(color: widget.color.withValues(alpha: .28 * g), blurRadius: 16, spreadRadius: -4)],
-                  ),
-                ),
-              IconTheme(
-                data: IconThemeData(color: Color.lerp(widget.idle, widget.color, t), size: 22),
-                child: widget.child,
-              ),
-            ]),
-          );
-        },
+      const SizedBox(height: 3),
+      AnimatedDefaultTextStyle(
+        duration: const Duration(milliseconds: 200),
+        style: TextStyle(fontSize: 11, height: 1.1, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? c.text : c.textFaint),
+        child: Text(tab.label, maxLines: 1),
       ),
-    );
+    ]);
   }
 }
 
