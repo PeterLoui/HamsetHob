@@ -747,7 +747,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                         listenable: RadioPlayer.instance,
                         builder: (context, _) {
                           final p = RadioPlayer.instance;
-                          final mini = DockPlayer.visible(p) ? DockPlayer.height : 0.0;
+                          final mini = DockPlayer.visible(p) ? DockPlayer.height + kDockLift : 0.0;
                           return AnimatedPadding(
                             duration: const Duration(milliseconds: 240),
                             curve: Curves.easeOutCubic,
@@ -804,7 +804,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     !_splash &&
                     AppSettings.instance.snow &&
                     SnowSeason.active(_today);
-                final mini = DockPlayer.visible(RadioPlayer.instance) ? DockPlayer.height : 0.0;
+                final mini = DockPlayer.visible(RadioPlayer.instance) ? DockPlayer.height + kDockLift : 0.0;
                 return Offstage(
                   offstage: !show,
                   child: TickerMode(

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
@@ -61,14 +60,10 @@ class _IconPainter extends CustomPainter {
 
     switch (icon) {
       case AppIcon.home:
-        // بيت بمدخنة وباب وشجرة جنبه (🏡)
-        canvas.drawPath(line(const [Offset(2, 11), Offset(9, 4.6), Offset(16, 11)]), stroke);
-        canvas.drawPath(line(const [Offset(3.8, 9.7), Offset(3.8, 20), Offset(14.2, 20), Offset(14.2, 9.7)]), stroke);
-        canvas.drawPath(line(const [Offset(12.2, 7.2), Offset(12.2, 5), Offset(13.9, 5), Offset(13.9, 8.7)]), stroke);
-        canvas.drawPath(line(const [Offset(7, 20), Offset(7, 14.8), Offset(11, 14.8), Offset(11, 20)]), stroke);
-        canvas.drawCircle(const Offset(19.4, 13.4), 2.6, stroke);
-        canvas.drawLine(const Offset(19.4, 16), const Offset(19.4, 20), stroke);
-        canvas.drawLine(const Offset(16.8, 20), const Offset(22, 20), stroke);
+        // بيت بسيط: سقف وجدران وباب
+        canvas.drawPath(line(const [Offset(3, 11.2), Offset(12, 3.8), Offset(21, 11.2)]), stroke);
+        canvas.drawPath(line(const [Offset(5.2, 9.6), Offset(5.2, 20.2), Offset(18.8, 20.2), Offset(18.8, 9.6)]), stroke);
+        canvas.drawPath(line(const [Offset(10, 20.2), Offset(10, 14.5), Offset(14, 14.5), Offset(14, 20.2)]), stroke);
       case AppIcon.bible:
         // كتاب مغلق في وسطه صليب
         canvas.drawRRect(RRect.fromLTRBR(4, 3, 19.5, 21, const Radius.circular(2.2)), stroke);
@@ -127,12 +122,12 @@ class _IconPainter extends CustomPainter {
         canvas.drawLine(const Offset(10, 19.2), const Offset(9, 21.5), stroke);
         canvas.drawLine(const Offset(14, 19.2), const Offset(15, 21.5), stroke);
       case AppIcon.study:
-        // كتاب مفتوح وعليه قلم
-        canvas.drawPath(line(const [Offset(2.5, 10), Offset(12, 12), Offset(12, 21), Offset(2.5, 19), Offset(2.5, 10)]), stroke);
-        canvas.drawPath(line(const [Offset(21.5, 10), Offset(12, 12), Offset(12, 21), Offset(21.5, 19), Offset(21.5, 10)]), stroke);
-        canvas.drawPath(
-            line(const [Offset(12.5, 10.5), Offset(15.1, 10.0), Offset(19.8, 5.3), Offset(17.7, 3.2), Offset(13.0, 7.9), Offset(12.5, 10.5)]), stroke);
-        canvas.drawLine(const Offset(14.3, 8.7), const Offset(16.3, 10.7), stroke);
+        // ورقة وقلم
+        canvas.drawPath(line(const [Offset(5, 3.5), Offset(15.5, 3.5), Offset(19, 7), Offset(19, 12)]), stroke);
+        canvas.drawPath(line(const [Offset(5, 3.5), Offset(5, 20.5), Offset(12.5, 20.5)]), stroke);
+        canvas.drawLine(const Offset(8.2, 8.2), const Offset(14, 8.2), stroke);
+        canvas.drawLine(const Offset(8.2, 12), const Offset(11.5, 12), stroke);
+        canvas.drawPath(line(const [Offset(11.2, 20.4), Offset(11.8, 17.2), Offset(19.2, 9.8), Offset(21.6, 12.2), Offset(14.2, 19.6), Offset(11.2, 20.4)]), stroke);
       case AppIcon.antenna:
         // برج إذاعة وموجتين
         canvas.drawCircle(const Offset(12, 9), 1.6, fill);

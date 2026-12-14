@@ -313,13 +313,12 @@ class _SnowPainter extends CustomPainter {
     // قبعات ثلج فوق أيقونات الشريط (بالليل بس)
     if (dark) {
       final cap = Paint()..color = const Color(0xFFEEF4FF);
-      // الشريط عايم بهامش ١٤ وحشوة ٧، والرئيسية مفتوحة (أعرض ٢٫٣ مرة): القبعات على الأيقونات التلاتة التانية
-      final u = size.width - 28 - 14;
+      // الشريط عايم بهامش ١٤، والرئيسية مفتوحة (أيقونتها جوه الكرة): القبعات على الأيقونات التلاتة التانية
+      final cell = (size.width - 28) / 4;
       for (var i = 1; i < 4; i++) {
-        final center = 14 + 7 + u * (2.3 + (i - 1) + .5) / 5.3;
-        final cx = size.width - center; // RTL: الأول على اليمين
+        final cx = size.width - (14 + cell * (i + .5)); // RTL: الأول على اليمين
         final w = 12 + s._caps[i] * 1.2, h = 2 + s._caps[i] * .9;
-        canvas.drawArc(Rect.fromCenter(center: Offset(cx, floorY + 17), width: w * 2, height: h * 2), math.pi, math.pi, true, cap);
+        canvas.drawArc(Rect.fromCenter(center: Offset(cx, floorY + 16), width: w * 2, height: h * 2), math.pi, math.pi, true, cap);
       }
     }
 
