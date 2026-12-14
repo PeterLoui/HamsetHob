@@ -79,7 +79,12 @@ class NativeBridge {
   }
 
   /// إعدادات فحص التحديثات للإشعار اللي بيطلع والتطبيق مقفول.
-  static Future<void> setUpdateOptions(bool enabled, bool beta) => _call('setUpdateOptions', {'enabled': enabled, 'beta': beta});
+  static Future<void> setUpdateOptions(bool enabled, bool beta, {bool auto = true, bool wifiOnly = true}) =>
+      _call('setUpdateOptions', {'enabled': enabled, 'beta': beta, 'auto': auto, 'wifiOnly': wifiOnly});
+
+  /// إذن «تثبيت التطبيقات من هذا المصدر» متاح؟ (لازم للتركيب التلقائي).
+  static Future<bool> canInstallPackages() => _ask('canInstallPackages', {});
+  static Future<void> openInstallSettings() => _call('openInstallSettings', {});
 
   /// يسلّم الـ APK للنظام يركّبه: 'started' أو 'needs_permission' أو 'error:…'.
   static Future<String> installApk(String path) async {

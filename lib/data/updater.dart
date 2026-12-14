@@ -66,7 +66,7 @@ class Updater extends ChangeNotifier {
     final at = prefs.getInt('upd_last');
     if (at != null) lastCheck = DateTime.fromMillisecondsSinceEpoch(at);
     final s = AppSettings.instance;
-    await NativeBridge.setUpdateOptions(s.autoUpdate, s.betaUpdates);
+    await NativeBridge.setUpdateOptions(s.autoUpdate, s.betaUpdates, auto: s.bgInstall, wifiOnly: s.updateWifiOnly);
   }
 
   /// أحدث إصدار أكبر من المركّب (مع تخطي المسودات، والتجريبي لو مش مفعّل)، أو null.

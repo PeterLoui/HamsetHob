@@ -88,6 +88,8 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   /// صف التحديث: فحص يدوي، أو النسخة الجديدة لو لقيناها.
+  void _pushUpdateOptions() => NativeBridge.setUpdateOptions(settings.autoUpdate, settings.betaUpdates, auto: settings.bgInstall, wifiOnly: settings.updateWifiOnly);
+
   Widget _updateItem() {
     final up = Updater.instance;
     return ListenableBuilder(
@@ -219,16 +221,30 @@ class _MoreScreenState extends State<MoreScreen> {
             widget.onSettingsChanged();
           }),
           _label('التحديثات'),
-          _toggle('تحديث تلقائي من GitHub', 'يفحص النسخ الجديدة ويعلّمك بيها. التركيب بيتم بموافقتك', settings.autoUpdate, (v) {
+          _toggle('تحديث تلقائي من GitHub', 'يفحص النسخ الجديدة كل ساعة تقريباً حتى والتطبيق مقفول', settings.autoUpdate, (v) {
             settings.autoUpdate = v;
-            NativeBridge.setUpdateOptions(v, settings.betaUpdates);
+            _pushUpdateOptions();
           }),
-          if (settings.autoUpdate)
+          if (settings.autoUpdate) ...[
+            _toggle('تنزيل وتركيب في الخلفية', 'أول ما تنزل نسخة جديدة تتنزّل لوحدها وتتركّب لما التطبيق يبقى مقفول ومفيش صوت شغال. لو النظام طلب موافقة بيطلع إشعار «التحديث جاهز»', settings.bgInstall, (v) async {
+              settings.bgInstall = v;
+              _pushUpdateOptions();
+              if (v && !await NativeBridge.canInstallPackages()) {
+                // لازم إذن «تثبيت التطبيقات من هذا المصدر» مرة واحدة
+                await NativeBridge.openInstallSettings();
+              }
+            }),
+            if (settings.bgInstall)
+              _toggle('على الواي فاي بس', 'النسخة حوالي ١١٠ ميجا. لو مقفول بينزّل على بيانات الموبايل كمان', settings.updateWifiOnly, (v) {
+                settings.updateWifiOnly = v;
+                _pushUpdateOptions();
+              }),
             _toggle('تضمين النسخ التجريبية', 'نسخ من فروع التطوير قبل ما تتدمج في الرئيسية', settings.betaUpdates, (v) {
               settings.betaUpdates = v;
-              NativeBridge.setUpdateOptions(settings.autoUpdate, v);
+              _pushUpdateOptions();
               Updater.instance.check(force: true);
             }),
+          ],
           _group(null, [_updateItem()]),
           _label('تذكير الصلاة'),
           for (final h in prayerHours) _hourRow(h),

@@ -30,6 +30,19 @@ class MainActivity : AudioServiceActivity() {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         DailyReceiver.schedule(this)
         AppUpdates.schedule(this)
+        AppUpdates.cleanup(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppUpdates.foreground = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppUpdates.foreground = false
+        // التطبيق راح للخلفية: لو فيه تحديث نازل وجاهز نركّبه
+        Thread { try { AppUpdates.installReady(applicationContext) } catch (_: Exception) {} }.start()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -111,7 +124,18 @@ class MainActivity : AudioServiceActivity() {
                     }
                     "appBuild" -> result.success(AppUpdates.installedBuild(ctx))
                     "setUpdateOptions" -> {
-                        AppUpdates.setOptions(ctx, call.argument<Boolean>("enabled") != false, call.argument<Boolean>("beta") != false)
+                        AppUpdates.setOptions(
+                            ctx,
+                            call.argument<Boolean>("enabled") != false,
+                            call.argument<Boolean>("beta") != false,
+                            call.argument<Boolean>("auto") != false,
+                            call.argument<Boolean>("wifiOnly") != false,
+                        )
+                        result.success(null)
+                    }
+                    "canInstallPackages" -> result.success(AppUpdates.canInstall(ctx))
+                    "openInstallSettings" -> {
+                        AppUpdates.openInstallSettings(ctx)
                         result.success(null)
                     }
                     "installApk" -> result.success(AppUpdates.install(this@MainActivity, call.argument<String>("path") ?: ""))

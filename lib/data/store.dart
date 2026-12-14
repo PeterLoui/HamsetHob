@@ -74,6 +74,14 @@ class AppSettings extends ChangeNotifier {
   bool get autoUpdate => _prefs.getBool('auto_update') ?? true;
   set autoUpdate(bool v) => _set(() => _prefs.setBool('auto_update', v));
 
+  /// تنزيل وتركيب النسخ الجديدة تلقائياً في الخلفية (من غير ما تفتح التطبيق).
+  bool get bgInstall => _prefs.getBool('bg_install') ?? true;
+  set bgInstall(bool v) => _set(() => _prefs.setBool('bg_install', v));
+
+  /// التنزيل التلقائي على الواي فاي بس (النسخة حوالي ١١٠ ميجا).
+  bool get updateWifiOnly => _prefs.getBool('upd_wifi') ?? true;
+  set updateWifiOnly(bool v) => _set(() => _prefs.setBool('upd_wifi', v));
+
   /// تضمين الإصدارات التجريبية (بناء الفروع قيد التطوير، مش بس main).
   bool get betaUpdates => _prefs.getBool('beta_updates') ?? true;
   set betaUpdates(bool v) => _set(() => _prefs.setBool('beta_updates', v));
