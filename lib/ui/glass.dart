@@ -352,17 +352,17 @@ class _BottomNavBarState extends State<BottomNavBar> {
                     Positioned.fill(child: CustomPaint(painter: _ShadowPainter(shape, Colors.black.withValues(alpha: c.isDark ? .5 : .15)))),
                     // الضوء ورا الزجاج
                     Positioned(
-                      left: shape.x - 80,
-                      top: kDockLift + 9 - 70,
-                      width: 160,
-                      height: 140,
+                      left: shape.x - 52,
+                      top: kDockLift + 9 - 46,
+                      width: 104,
+                      height: 92,
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: RadialGradient(colors: [
-                              hue.withValues(alpha: c.isDark ? .8 : .7),
-                              hue.withValues(alpha: c.isDark ? .34 : .28),
+                              hue.withValues(alpha: c.isDark ? .7 : .6),
+                              hue.withValues(alpha: c.isDark ? .24 : .2),
                               hue.withValues(alpha: 0),
                             ], stops: const [0, .55, 1]),
                           ),
@@ -423,7 +423,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
                               colors: [Color.lerp(hue, Colors.white, .3)!, hue, Color.lerp(hue, Colors.black, .14)!],
                             ),
                             border: Border.all(color: Colors.white.withValues(alpha: .5), width: 1.2),
-                            boxShadow: [BoxShadow(color: hue.withValues(alpha: .6), blurRadius: 24, spreadRadius: 0, offset: const Offset(0, 4))],
+                            boxShadow: [BoxShadow(color: hue.withValues(alpha: .5), blurRadius: 12, spreadRadius: -1, offset: const Offset(0, 3))],
                           ),
                           child: Stack(alignment: Alignment.center, children: [
                             // لمعة دائرية ناعمة من فوق (مش مستطيل)
