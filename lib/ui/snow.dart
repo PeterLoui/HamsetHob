@@ -77,8 +77,8 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
 
   /// الثلج بيتجمّع على الشريط بس: من بعد زاويته الشمال لحد النتوء بتاع التبويب المفتوح (الرئيسية)، مش على عرض الشاشة كله.
   (double, double) get _span {
-    final cell = (_size.width - 28) / 4;
-    return (14.0 + 24, _size.width - 30 - cell * 1.12);
+    // النتوء بتاع الرئيسية متحبس على ٧٠ من حافة الشريط (١٤ هامش)، وعرضه ٣٧٫٥ من كل ناحية
+    return (14.0 + 24, _size.width - 84 - 42);
   }
 
   bool _on(int col) {

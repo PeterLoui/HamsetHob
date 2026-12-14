@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -476,27 +477,32 @@ const _ballR = 26.0;
 /// ارتفاع منطقة النتوء فوق الشريط (الكرة بتبرز فيها).
 const kDockLift = 22.0;
 
-/// شكل الشريط: كبسولة وفوقها نتوء ناعم حوالين التبويب المفتوح.
+/// شكل الشريط: كبسولة وفوقها نتوء دائري متحاذي مع الكرة (حلقة بعرض ٥ منها)، وبينه وبين سطح الشريط تقوّس ناعم.
 class _DockShape {
   const _DockShape({required this.width, required this.cell, required this.cx});
   final double width, cell, cx;
 
-  /// مركز النتوء والكرة: بيتحبس عشان النتوء مايخرجش من زوايا الشريط المدوّرة.
-  double get x => cx.clamp(cell * .56 + 16, width - cell * .56 - 16);
+  static const ringR = _ballR + 5; // نصف قطر النتوء حوالين الكرة
+  static const fillet = 12.0; // تقوّس الوصلة مع سطح الشريط
+
+  /// مركز النتوء والكرة: بيتحبس عشان الوصلة تبدأ بعد زاوية الشريط المدوّرة.
+  double get x => cx.clamp(70.0, width - 70.0);
 
   Path path() {
-    const r = 32.0;
-    final bar = Path()..addRRect(RRect.fromLTRBR(0, kDockLift, width, kDockLift + _tabsHeight, const Radius.circular(r)));
-    final hw = cell * .56;
+    const t = kDockLift, cy = t + 9.0;
+    final bar = Path()..addRRect(RRect.fromLTRBR(0, t, width, t + _tabsHeight, const Radius.circular(32)));
     final x = this.x;
-    const t = kDockLift;
+    // نقط التماس: الوصلة مع سطح الشريط، والوصلة مع دايرة النتوء
+    const dy = fillet + (cy - t); // بُعد مركز الوصلة رأسياً عن مركز النتوء
+    final dx = math.sqrt((ringR + fillet) * (ringR + fillet) - dy * dy);
+    final kx = ringR * dx / (ringR + fillet), ky = ringR * dy / (ringR + fillet);
     final bump = Path()
-      ..moveTo(x - hw, t + 3)
-      ..cubicTo(x - hw * .5, t + 3, x - hw * .7, 0, x - hw * .2, 0)
-      ..lineTo(x + hw * .2, 0)
-      ..cubicTo(x + hw * .7, 0, x + hw * .5, t + 3, x + hw, t + 3)
-      ..lineTo(x + hw, t + 24)
-      ..lineTo(x - hw, t + 24)
+      ..moveTo(x - dx, t + 6)
+      ..lineTo(x - dx, t)
+      ..arcToPoint(Offset(x - kx, cy - ky), radius: const Radius.circular(fillet), clockwise: false)
+      ..arcToPoint(Offset(x + kx, cy - ky), radius: const Radius.circular(ringR), clockwise: true)
+      ..arcToPoint(Offset(x + dx, t), radius: const Radius.circular(fillet), clockwise: false)
+      ..lineTo(x + dx, t + 6)
       ..close();
     return Path.combine(PathOperation.union, bar, bump);
   }
