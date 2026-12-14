@@ -216,7 +216,7 @@ class _BibleScreenState extends State<BibleScreen> {
             },
           ),
         ),
-      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      SliverToBoxAdapter(child: SizedBox(height: 24 + DockInset.of(context))),
     ]);
   }
 }

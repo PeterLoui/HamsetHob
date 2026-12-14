@@ -203,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final lent = LentSeason.of(today);
     final lentOn = lent.active || lent.comingSoon;
     final list = ListView(
-      padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 8, 24, 24),
+      padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 8, 24, 24 + DockInset.of(context)),
       children: [
         // أزرار الرأس دايرية بنفس شكل زرار الإعدادات (اللي عايم على الشمال)
         Row(children: [

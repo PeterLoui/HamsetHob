@@ -96,7 +96,7 @@ class _ReadingsScreenState extends State<ReadingsScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, 24),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, 24 + DockInset.of(context)),
       children: [
         const ScreenHeader('القراءات', subtitle: 'القطمارس اليومي'),
         DateSwitcher(date: _date, onChange: _setDate),

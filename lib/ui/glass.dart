@@ -291,10 +291,11 @@ class _BottomNavBarState extends State<BottomNavBar> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final safe = MediaQuery.paddingOf(context).bottom;
     final n = tabs.length;
-    final hue = c.isDark ? c.navGlow : const Color(0xFFE8183F);
-    final onHue = c.isDark ? const Color(0xFF241A04) : Colors.white;
+    // لون الكرة هو لون الثيم اللي اختاره المستخدم من الإعدادات
+    final hue = c.accent;
+    final onHue = ThemeData.estimateBrightnessForColor(hue) == Brightness.dark ? Colors.white : const Color(0xFF1B1405);
     final glass = c.isDark ? const Color(0xFF1A1814) : Colors.white;
-    final tint = c.isDark ? c.navGlow : c.accent;
+    final tint = c.accent;
     Color tinted(double k) => Color.lerp(glass, tint, k)!;
     return Padding(
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
@@ -458,7 +459,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
                         child: Text(tabs[selectedIndex].label,
                             textAlign: TextAlign.center,
                             maxLines: 1,
-                            style: TextStyle(fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w800, color: c.isDark ? c.navGlow : const Color(0xFFD0143A))),
+                            style: TextStyle(fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w800, color: hue)),
                       ),
                     ),
                   ]),
@@ -473,6 +474,18 @@ class _BottomNavBarState extends State<BottomNavBar> {
 }
 
 const _ballR = 26.0;
+
+/// المساحة اللي الشريط السفلي بياخدها من تحت المحتوى: الصفحات بتزودها على آخر السكرول
+/// عشان المحتوى يمتد تحت الزجاج المغبّش وآخر عنصر مايستخباش ورا الشريط.
+class DockInset extends InheritedWidget {
+  const DockInset({super.key, required this.bottom, required super.child});
+  final double bottom;
+
+  static double of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<DockInset>()?.bottom ?? 0;
+
+  @override
+  bool updateShouldNotify(DockInset old) => old.bottom != bottom;
+}
 
 /// ارتفاع منطقة النتوء فوق الشريط (الكرة بتبرز فيها).
 const kDockLift = 22.0;

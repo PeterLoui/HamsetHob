@@ -748,32 +748,21 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                         builder: (context, _) {
                           final p = RadioPlayer.instance;
                           final mini = DockPlayer.visible(p) ? DockPlayer.height + kDockLift : 0.0;
-                          return AnimatedPadding(
-                            duration: const Duration(milliseconds: 240),
-                            curve: Curves.easeOutCubic,
-                            // المحتوى بيدخل شوية تحت الكبسولة العائمة (التلاشي بيغطي الحافة)، فمفيش فراغ كبير فوقها
-                            padding: EdgeInsets.only(bottom: _dockShown ? barArea + mini - 8 : safeBottom),
-                            child: ShaderMask(
-                              // تلاشي الحافة السفلية للمحتوى
-                              shaderCallback: (r) => const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.black, Colors.black, Colors.transparent],
-                                stops: [0, .96, 1],
-                              ).createShader(r),
-                              blendMode: BlendMode.dstIn,
-                              child: NotificationListener<ScrollNotification>(
-                                onNotification: _onScroll,
-                                child: IndexedStack(index: _tab, children: [
-                                  for (var i = 0; i < 4; i++)
-                                    _built.contains(i)
-                                        ? TickerMode(
-                                            enabled: i == _tab,
-                                            child: PrimaryScrollController(controller: _scrolls[i], child: _tabBody(i)),
-                                          )
-                                        : const SizedBox.shrink(),
-                                ]),
-                              ),
+                          // المحتوى ممتد لحد حافة الشاشة تحت الكبسولة الزجاجية (عشان التغبيش يبان)،
+                          // والصفحات بتزوّد DockInset على آخر السكرول
+                          return DockInset(
+                            bottom: barArea + mini - 8,
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: _onScroll,
+                              child: IndexedStack(index: _tab, children: [
+                                for (var i = 0; i < 4; i++)
+                                  _built.contains(i)
+                                      ? TickerMode(
+                                          enabled: i == _tab,
+                                          child: PrimaryScrollController(controller: _scrolls[i], child: _tabBody(i)),
+                                        )
+                                      : const SizedBox.shrink(),
+                              ]),
                             ),
                           );
                         },

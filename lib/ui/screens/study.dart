@@ -11,7 +11,7 @@ import '../theme.dart';
 
 EdgeInsets _pad(BuildContext context) {
   final pad = MediaQuery.paddingOf(context);
-  return EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 32);
+  return EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 32 + DockInset.of(context));
 }
 
 /// تبويب «دراسة»: عجلة الكتاب المقدس (تفاسير ومقدمات القمص أنطونيوس فكري) وقسم المسابقات.
