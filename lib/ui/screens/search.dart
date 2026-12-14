@@ -161,7 +161,17 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 40),
       children: [
         ScreenHeader('بحث', subtitle: 'في الكتاب والصلوات والتسبحة والسنكسار والعظات والدراسة والمسابقات', onBack: widget.onBack),
-        AppSearchBar(placeholder: 'اكتب كلمة أو اسم قديس أو لحن', controller: _controller, onChanged: _onChanged),
+        // مكان الكتابة متوهّج بلون الثيم عشان يبان للمستخدم إنه هو المكان الأساسي
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .42 : .30), blurRadius: 18, spreadRadius: 1),
+              BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .22 : .16), blurRadius: 38, spreadRadius: 3),
+            ],
+          ),
+          child: AppSearchBar(placeholder: 'اكتب كلمة أو اسم قديس أو لحن', controller: _controller, onChanged: _onChanged),
+        ),
         const SizedBox(height: 14),
         if (_q.length < 2)
           Padding(padding: const EdgeInsets.only(top: 24), child: Center(child: Text('اكتب حرفين على الأقل', style: TextStyle(color: c.textFaint))))
