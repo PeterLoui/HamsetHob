@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -480,7 +481,31 @@ class _GlassSaint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // قد إيه فوق بداية الصورة لحد أعلى الشاشة (شريط الحالة + أزرار الرأس)
+    final lift = MediaQuery.paddingOf(context).top + 72;
     return Stack(clipBehavior: Clip.none, children: [
+      // امتداد ضبابي للصورة لفوق لحد أعلى الشاشة: ألوانها بتدوب في الخلفية من غير حافة
+      Positioned(
+        top: 14 - lift,
+        left: -24,
+        right: -24,
+        height: _photoH + lift,
+        child: IgnorePointer(
+          child: ShaderMask(
+            shaderCallback: (r) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+              stops: [0, .55, .75, 1],
+            ).createShader(r),
+            blendMode: BlendMode.dstIn,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 34, sigmaY: 34, tileMode: TileMode.decal),
+              child: Opacity(opacity: .5, child: photo),
+            ),
+          ),
+        ),
+      ),
       Positioned(
         top: 14, // نازلة شوية عشان الرأس يبان كامل تحت أزرار الرأس
         left: -24,
@@ -492,7 +517,7 @@ class _GlassSaint extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-              stops: [0, .16, .5, 1],
+              stops: [0, .3, .62, 1],
             ).createShader(r),
             blendMode: BlendMode.dstIn,
             child: Opacity(opacity: .92, child: photo),
