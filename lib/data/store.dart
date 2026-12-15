@@ -38,6 +38,10 @@ class AppSettings extends ChangeNotifier {
 
   /// القبطي المعرّب (بحروف عربية) في الخولاجي والتسبحة، في مربع منفصل تحت العربي.
   /// الثلج في الرئيسية أيام الشتا (صوم الميلاد وكيهك لحد آخر يناير).
+  /// تصميم «الصورة تذوب في الزجاج» لصورة التذكار في الرئيسية (مقفول = التصميم القديم).
+  bool get saintGlass => _prefs.getBool('saint_glass') ?? false;
+  set saintGlass(bool v) => _set(() => _prefs.setBool('saint_glass', v));
+
   bool get snow => _prefs.getBool('snow') ?? true;
   set snow(bool v) => _set(() => _prefs.setBool('snow', v));
 

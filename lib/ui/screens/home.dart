@@ -419,6 +419,13 @@ class _SaintBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     return FutureBuilder<String?>(
       // المفتاح بيخلّي صورة امبارح تختفي أول ما التذكار يتغيّر، مش تفضل لحد ما الجديدة تتحمّل
       key: ValueKey('$wiki|$name|${dateOnly(date)}'),
@@ -427,6 +434,19 @@ class _SaintBackdrop extends StatelessWidget {
         final url = snap.data;
         // لو التذكار مالوش صورة متراجعة (أو الصورة مافتحتش) بيظهر الصليب القبطي مكانها
         if (snap.connectionState != ConnectionState.done) return child;
+        // تصميم الزجاج (اختياري من الإعدادات): الصورة بعرض الشاشة وبتتلاشى، والنص على كارت زجاجي تحتها
+        if (url != null && AppSettings.instance.saintGlass) {
+          return _GlassSaint(
+            photo: LayoutBuilder(
+              builder: (context, img) => SaintPhoto(
+                url: url,
+                alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
+                fallback: const SizedBox.shrink(),
+              ),
+            ),
+            child: child,
+          );
+        }
         // الصورة بشفافية من الشمال وبتتلاشى بتدرج خفيف ناحية اليمين، ومن فوق وتحت. مافيش صورة: الصليب القبطي
         return SaintBackdropLayer(
           dimmed: url == null,
@@ -443,6 +463,44 @@ class _SaintBackdrop extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// تصميم «الصورة تذوب في الزجاج»: الصورة بعرض الشاشة وبتتلاشى من تحت،
+/// والتاريخ والتذكار على كارت زجاجي ضبابي بفريم الثيم فوق آخرها.
+class _GlassSaint extends StatelessWidget {
+  const _GlassSaint({required this.photo, required this.child});
+  final Widget photo, child;
+
+  static const _photoH = 280.0;
+  static const _overlap = 96.0; // قد إيه الكارت داخل على الصورة
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned(
+        top: -12,
+        left: -24,
+        right: -24,
+        height: _photoH,
+        child: IgnorePointer(
+          child: ShaderMask(
+            shaderCallback: (r) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+              stops: [0, .06, .6, 1],
+            ).createShader(r),
+            blendMode: BlendMode.dstIn,
+            child: Opacity(opacity: .92, child: photo),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: _photoH - _overlap - 12),
+        child: FrostedCard(padding: const EdgeInsets.fromLTRB(16, 12, 16, 6), child: child),
+      ),
+    ]);
   }
 }
 
