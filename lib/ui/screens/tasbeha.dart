@@ -308,6 +308,11 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   late List<TasbehaPiece> _pieces = _day.pieces;
   late PageController _pages = PageController(initialPage: widget.index);
   late int _i = widget.index;
+  late String _hl = widget.highlight;
+  void _clearHl() {
+    if (_hl.isNotEmpty) setState(() => _hl = '');
+  }
+
   bool _chrome = true;
   // الأماكن اللي كنت فيها قبل ما تنتقل ليوم تاني، عشان زرار «ارجع لمكانك»
   final _history = <(TasbehaBook, TasbehaDay, int)>[];
@@ -473,11 +478,11 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     final showArz = coptic && cop.isNotEmpty;
     // من اليمين للشمال: عربي، قبطي، قبطي معرّب. لو اللحن مالوش لغة، بنعرض اللي موجود.
     final parts = <Widget>[
-      if (showAr || (!showCopt && !showArz)) SearchHighlight.text(context, arText, widget.highlight, style: context.scripture(size: 19)),
+      if (showAr || (!showCopt && !showArz)) SearchHighlight.text(context, arText, _hl, style: context.scripture(size: 19), onClear: _clearHl),
       if (showCopt)
         _LangBlock(
             label: 'قبطي',
-            child: SearchHighlight.text(context, copt, widget.highlight,
+            child: SearchHighlight.text(context, copt, _hl, onClear: _clearHl,
                 textDirection: TextDirection.ltr,
                 style: TextStyle(fontFamily: 'NotoSansCoptic', fontSize: 17 * s, height: 1.9, color: c.text))),
       if (showArz) CopticBox(cop, label: showCopt ? 'قبطي معرّب' : 'قبطي'),

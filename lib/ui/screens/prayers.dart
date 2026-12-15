@@ -130,6 +130,11 @@ class _AgpeyaPrayerScreenState extends State<AgpeyaPrayerScreen> {
   late int _first = widget.highlight.isEmpty
       ? 0
       : widget.prayer.sections.indexWhere((s) => SearchHighlight.matches('${s.title} ${s.text}', widget.highlight)).clamp(0, widget.prayer.sections.length - 1);
+  late String _hl = widget.highlight;
+  void _clearHl() {
+    if (_hl.isNotEmpty) setState(() => _hl = '');
+  }
+
   late final _pages = PageController(initialPage: _first);
   late int _i = _first;
 
@@ -176,8 +181,8 @@ class _AgpeyaPrayerScreenState extends State<AgpeyaPrayerScreen> {
               return ListView(
                 padding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  if (s.title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: SearchHighlight.text(context, s.title, widget.highlight, style: context.heading(size: 21))),
-                  SearchHighlight.text(context, s.text, widget.highlight, style: context.scripture(size: 20)),
+                  if (s.title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: SearchHighlight.text(context, s.title, _hl, style: context.heading(size: 21), onClear: _clearHl)),
+                  SearchHighlight.text(context, s.text, _hl, style: context.scripture(size: 20), onClear: _clearHl),
                   if (i == _count - 1) ...[
                     const SizedBox(height: 20),
                     Text('النص: مشروع الأجبية مفتوح المصدر (abanoubha/agpeya)', style: TextStyle(fontSize: 11, color: c.textFaint)),

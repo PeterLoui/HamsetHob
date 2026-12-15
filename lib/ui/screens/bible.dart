@@ -167,7 +167,7 @@ class _BibleScreenState extends State<BibleScreen> {
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(hit.ref.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.accent)),
                                 const SizedBox(height: 4),
-                                Text(hit.text, style: context.scripture(size: 17)),
+                                SearchHighlight.text(context, hit.text, _query, style: context.scripture(size: 17)),
                               ]),
                             );
                           },
@@ -278,6 +278,11 @@ class _ChapterScreenState extends State<ChapterScreen> {
         _commLoading = false;
       });
     }
+  }
+
+  late String _hl = widget.highlight;
+  void _clearHl() {
+    if (_hl.isNotEmpty) setState(() => _hl = '');
   }
 
   int get _highlight => _book == widget.start.book && _chapter == widget.start.chapter ? widget.start.verse : -1;
@@ -434,7 +439,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
                                         child: Text(ar(v.number), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.accent)),
                                       ),
                                     ),
-                                    Expanded(child: SearchHighlight.text(context, v.text, widget.highlight, style: context.scripture())),
+                                    Expanded(child: SearchHighlight.text(context, v.text, _hl, style: context.scripture(), onClear: _clearHl)),
                                   ]),
                                   if (v.number == _selected) ...[
                                     const SizedBox(height: 8),

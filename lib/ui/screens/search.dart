@@ -12,6 +12,7 @@ import '../../data/store.dart';
 import '../../data/study.dart';
 import '../../data/tasbeha.dart';
 import '../glass.dart';
+import '../search_highlight.dart';
 import '../theme.dart';
 
 /// وجهات النتايج: الشاشة بتبلّغ بالاختيار، والرئيسية هي اللي بتفتح الشاشة المناسبة.
@@ -309,9 +310,9 @@ class _SearchScreenState extends State<SearchScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(border: Border(top: BorderSide(color: c.hairline))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.text)),
+                    SearchHighlight.text(context, r.title, _q, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.text)),
                     if (r.subtitle.isNotEmpty)
-                      Text(r.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.5, color: c.textSoft)),
+                      SearchHighlight.text(context, r.subtitle, _q, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.5, color: c.textSoft)),
                   ]),
                 ),
               ),

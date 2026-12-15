@@ -325,7 +325,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   final _pull = ValueNotifier<double>(0);
   bool _pullArmed = false;
 
+  // ───────── الضغط على أعلى الشاشة يرجّع لأول الصفحة (زي iOS) ─────────
+  // أندرويد مابيوصّلش لمسة شريط الحالة نفسه للتطبيق، فالمنطقة اللي تحته مباشرة (منطقة التلاشي) هي اللي بتلقط اللمس.
+  ScrollPosition? _activePos;
+
+  void _scrollTopTap() {
+    ScrollPosition? p = _overlays.isEmpty ? (_scrolls[_tab].hasClients ? _scrolls[_tab].position : null) : _activePos;
+    if (p == null || !p.hasPixels || p.pixels <= p.minScrollExtent + 1) return;
+    p.animateTo(p.minScrollExtent, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+    if (!_dockShown) setState(() => _dockShown = true);
+  }
+
   bool _onPull(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+      final s = n.context == null ? null : Scrollable.maybeOf(n.context!);
+      if (s != null) _activePos = s.position;
+    }
     if (_overlays.isNotEmpty && _overlays.last is SearchOverlay) return false;
     if (_intro || _splash || n.metrics.axis != Axis.vertical) return false;
     final m = n.metrics;
@@ -571,10 +586,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   void _open(SubScreen o) => setState(() {
+        _activePos = null;
         _overlays.add(o);
         _dockShown = true;
       });
-  void _back() => setState(() => _overlays.removeLast());
+  void _back() => setState(() {
+        _activePos = null;
+        _overlays.removeLast();
+      });
 
   Future<void> _openChapterCommentary(int bibleBook, int chapter) async {
     final cat = await StudyCatalog.load();
@@ -917,6 +936,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
           ),
           _pullHint(context),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.paddingOf(context).top + StatusBarFade.fade,
+            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _scrollTopTap),
+          ),
           // ثلج الشتا: في الرئيسية بس، وبيتجمع على حافة الشريط السفلي
           Positioned.fill(
             child: ListenableBuilder(

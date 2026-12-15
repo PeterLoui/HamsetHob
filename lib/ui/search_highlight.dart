@@ -61,9 +61,9 @@ class SearchHighlight {
   static bool matches(String text, String query) => ranges(text, query).isNotEmpty;
 
   /// نفس [Text] لكن الكلمات المطلوبة مظلّلة بلون الثيم.
-  static Widget text(BuildContext context, String text, String query, {TextStyle? style, TextDirection? textDirection}) {
+  static Widget text(BuildContext context, String text, String query, {TextStyle? style, TextDirection? textDirection, VoidCallback? onClear, int? maxLines, TextOverflow? overflow}) {
     final rs = ranges(text, query);
-    if (rs.isEmpty) return Text(text, style: style, textDirection: textDirection);
+    if (rs.isEmpty) return Text(text, style: style, textDirection: textDirection, maxLines: maxLines, overflow: overflow);
     final c = context.colors;
     final mark = TextStyle(
       backgroundColor: c.accent.withValues(alpha: c.isDark ? .34 : .26),
@@ -77,6 +77,34 @@ class SearchHighlight {
       at = b;
     }
     if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
-    return Text.rich(TextSpan(style: style, children: spans), textDirection: textDirection);
+    final t = Text.rich(TextSpan(style: style, children: spans), textDirection: textDirection, maxLines: maxLines, overflow: overflow);
+    return onClear == null ? t : _TapClear(onClear: onClear, child: t);
   }
+
+  /// بيسيب [Text] عادي بس بيمسح التظليل أول ما تلمسه (لمسة مش سحب).
+  /// استخدمنا Listener عشان مانخطفش اللمسة من اللي حوالين النص (قايمة الآية مثلًا).
+}
+
+class _TapClear extends StatefulWidget {
+  const _TapClear({required this.onClear, required this.child});
+  final VoidCallback onClear;
+  final Widget child;
+  @override
+  State<_TapClear> createState() => _TapClearState();
+}
+
+class _TapClearState extends State<_TapClear> {
+  Offset? _down;
+  @override
+  Widget build(BuildContext context) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) => _down = e.position,
+        onPointerUp: (e) {
+          final d = _down;
+          _down = null;
+          if (d != null && (e.position - d).distance < 12) widget.onClear();
+        },
+        onPointerCancel: (_) => _down = null,
+        child: widget.child,
+      );
 }
