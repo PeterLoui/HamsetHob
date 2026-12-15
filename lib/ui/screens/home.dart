@@ -252,11 +252,13 @@ class _HomeScreenState extends State<HomeScreen> {
         if (lentOn) ...[
           LentCard(season: lent, onTap: widget.onOpenLent),
           const SizedBox(height: 4),
-        ] else if (season.active || season.comingSoon) ...[
-          NativityCard(season: season, onTap: widget.onOpenNativity),
-          const SizedBox(height: 4),
         ],
-        _TonightTasbeha(today: today, onOpen: widget.onOpenTonight),
+        _TonightTasbeha(
+          today: today,
+          onOpen: widget.onOpenTonight,
+          nativity: !lentOn && (season.active || season.comingSoon) ? season : null,
+          onNativity: widget.onOpenNativity,
+        ),
         const _Ornament(),
         Text('رسالة اليوم', style: TextStyle(fontSize: 13, color: c.textFaint)),
         const SizedBox(height: 4),
@@ -440,7 +442,8 @@ class _SaintBackdrop extends StatelessWidget {
             photo: LayoutBuilder(
               builder: (context, img) => SaintPhoto(
                 url: url,
-                alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
+                // أعلى شوية من التصميم القديم عشان الرأس يتحط في نص الإطار بتناسق
+                alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight) + const Alignment(0, -.25),
                 fallback: const SizedBox.shrink(),
               ),
             ),
@@ -472,14 +475,14 @@ class _GlassSaint extends StatelessWidget {
   const _GlassSaint({required this.photo, required this.child});
   final Widget photo, child;
 
-  static const _photoH = 280.0;
-  static const _overlap = 96.0; // قد إيه الكارت داخل على الصورة
+  static const _photoH = 300.0;
+  static const _overlap = 104.0; // قد إيه الكارت داخل على الصورة
 
   @override
   Widget build(BuildContext context) {
     return Stack(clipBehavior: Clip.none, children: [
       Positioned(
-        top: -12,
+        top: 14, // نازلة شوية عشان الرأس يبان كامل تحت أزرار الرأس
         left: -24,
         right: -24,
         height: _photoH,
@@ -489,7 +492,7 @@ class _GlassSaint extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-              stops: [0, .06, .6, 1],
+              stops: [0, .16, .5, 1],
             ).createShader(r),
             blendMode: BlendMode.dstIn,
             child: Opacity(opacity: .92, child: photo),
@@ -497,7 +500,7 @@ class _GlassSaint extends StatelessWidget {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.only(top: _photoH - _overlap - 12),
+        padding: const EdgeInsets.only(top: _photoH - _overlap + 14),
         child: FrostedCard(padding: const EdgeInsets.fromLTRB(16, 12, 16, 6), child: child),
       ),
     ]);
@@ -853,9 +856,13 @@ class _SayingCard extends StatelessWidget {
 
 /// زرار تسبحة الليلة: بيظهر في ليالي كيهك والأصوام والأعياد وبياخدك مباشرة لأول لحن في اليوم.
 class _TonightTasbeha extends StatefulWidget {
-  const _TonightTasbeha({required this.today, required this.onOpen});
+  const _TonightTasbeha({required this.today, required this.onOpen, this.nativity, this.onNativity});
   final DateTime today;
   final void Function(TasbehaBook book, TasbehaDay day) onOpen;
+
+  /// لو في موسم صوم الميلاد: كارته بيتحط جنب كارت التسبحة كمربعين.
+  final NativitySeason? nativity;
+  final VoidCallback? onNativity;
 
   @override
   State<_TonightTasbeha> createState() => _TonightTasbehaState();
@@ -867,11 +874,48 @@ class _TonightTasbehaState extends State<_TonightTasbeha> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final nat = widget.nativity;
     return FutureBuilder<TasbehaLibrary>(
       future: _lib,
       builder: (context, snap) {
         final t = snap.data?.occasion(widget.today);
-        if (t == null) return const SizedBox.shrink();
+        if (t == null) {
+          // مفيش تسبحة الليلة: كارت الصوم لوحده عريض
+          return nat == null
+              ? const SizedBox.shrink()
+              : Padding(padding: const EdgeInsets.only(bottom: 4), child: NativityCard(season: nat, onTap: widget.onNativity!));
+        }
+        if (nat != null) {
+          // مربعين جنب بعض: الصوم يمين، وتسبحة الليلة شمال
+          return Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: NativityCard(season: nat, onTap: widget.onNativity!, compact: true)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FrostedCard(
+                    padding: const EdgeInsets.all(14),
+                    onTap: () => widget.onOpen(t.book, t.day),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Row(children: [
+                        Icon(Icons.nights_stay_outlined, color: c.accent, size: 30),
+                        const Spacer(),
+                        Icon(Icons.chevron_left, color: c.textFaint),
+                      ]),
+                      const SizedBox(height: 10),
+                      Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.text)),
+                      const SizedBox(height: 2),
+                      Text(t.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.textSoft)),
+                      const SizedBox(height: 4),
+                      Text('ابدأ ›', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.accent)),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        }
         return Padding(
           padding: const EdgeInsets.only(top: 10, bottom: 4),
           child: FrostedCard(

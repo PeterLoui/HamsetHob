@@ -131,9 +131,12 @@ class _SkyPainter extends CustomPainter {
 
 /// كارت الصوم في الرئيسية: حلقة بتتملي بأيام الصوم، وفي العيد نجمة وتهنئة.
 class NativityCard extends StatelessWidget {
-  const NativityCard({super.key, required this.season, required this.onTap});
+  const NativityCard({super.key, required this.season, required this.onTap, this.compact = false});
   final NativitySeason season;
   final VoidCallback onTap;
+
+  /// مربع صغير (بيتحط جنب كارت تاني) بدل الكارت العريض.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +153,28 @@ class NativityCard extends StatelessWidget {
         : season.inFast
             ? (season.daysToFeast == 1 ? 'بكرة العيد' : 'باقي ${ar(season.daysToFeast)} يوم على العيد')
             : (season.daysToFast == 1 ? 'بيبدأ بكرة' : 'بعد ${ar(season.daysToFast)} أيام');
+    if (compact) {
+      return FrostedCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Row(children: [
+            SizedBox(
+              width: 54,
+              height: 54,
+              child: CustomPaint(painter: _RingPainter(season.inFast ? season.dayOfFast / NativitySeason.fastLength : 1, glow, c.hairline)),
+            ),
+            const Spacer(),
+            Icon(Icons.chevron_left, color: c.textFaint),
+          ]),
+          const SizedBox(height: 10),
+          Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.text)),
+          const SizedBox(height: 2),
+          Text(line1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.textSoft)),
+          Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: glow, fontWeight: FontWeight.w500)),
+        ]),
+      );
+    }
     return FrostedCard(
         onTap: onTap,
         padding: const EdgeInsets.all(16),
