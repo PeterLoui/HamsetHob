@@ -109,6 +109,48 @@ class GlassPanel extends StatelessWidget {
   }
 }
 
+/// كارت زجاجي ضبابي شفاف بفريم رفيع بلون الثيم (للكروت المميزة في الرئيسية).
+class FrostedCard extends StatelessWidget {
+  const FrostedCard({super.key, required this.child, this.radius = 18, this.padding = const EdgeInsets.all(16), this.onTap});
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: [BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .14 : .10), blurRadius: 24, spreadRadius: -4)],
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: r,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [c.card.withValues(alpha: c.isDark ? .5 : .62), c.card.withValues(alpha: c.isDark ? .3 : .38)],
+                ),
+                border: Border.all(color: c.accent.withValues(alpha: c.isDark ? .6 : .5), width: 1),
+              ),
+              child: InkWell(onTap: onTap, borderRadius: r, child: Padding(padding: padding, child: child)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// زر دائري صغير داخل البطاقات.
 class RoundAction extends StatelessWidget {
   const RoundAction(

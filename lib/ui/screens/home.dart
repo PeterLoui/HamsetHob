@@ -816,8 +816,7 @@ class _TonightTasbehaState extends State<_TonightTasbeha> {
         if (t == null) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: 10, bottom: 4),
-          child: GlassPanel(
-            radius: 14,
+          child: FrostedCard(
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
             onTap: () => widget.onOpen(t.book, t.day),
             child: Row(children: [

@@ -150,12 +150,7 @@ class NativityCard extends StatelessWidget {
         : season.inFast
             ? (season.daysToFeast == 1 ? 'بكرة العيد' : 'باقي ${ar(season.daysToFeast)} يوم على العيد')
             : (season.daysToFast == 1 ? 'بيبدأ بكرة' : 'بعد ${ar(season.daysToFast)} أيام');
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [BoxShadow(color: glow.withValues(alpha: c.isDark ? .16 : .12), blurRadius: 26, spreadRadius: -2)],
-      ),
-      child: GlassPanel(
+    return FrostedCard(
         onTap: onTap,
         padding: const EdgeInsets.all(16),
         child: Row(children: [
@@ -176,7 +171,6 @@ class NativityCard extends StatelessWidget {
           ),
           Icon(Icons.chevron_left, color: c.textFaint),
         ]),
-      ),
     );
   }
 }
