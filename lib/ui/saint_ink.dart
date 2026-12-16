@@ -93,7 +93,7 @@ class _InkPhoto extends StatelessWidget {
     final filter = ColorFilter.matrix(dark
         ? [0, 0, 0, 0, a.r * 255, 0, 0, 0, 0, a.g * 255, 0, 0, 0, 0, a.b * 255, .2126 * _k, .7152 * _k, .0722 * _k, 0, -40]
         : [0, 0, 0, 0, a.r * 255 * .75, 0, 0, 0, 0, a.g * 255 * .75, 0, 0, 0, 0, a.b * 255 * .75, -.2126 * _k, -.7152 * _k, -.0722 * _k, 0, 255 * (_k - .35)]);
-    Widget blur(double s, Widget w) => ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: s, sigmaY: s, tileMode: TileMode.decal), child: w);
+    Widget blur(double s, Widget w) => ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: s, sigmaY: s, tileMode: TileMode.clamp), child: w);
     return RepaintBoundary(
       child: Stack(fit: StackFit.expand, children: [
         blur(soften * 2.4, Opacity(opacity: dark ? .3 : .34, child: child)),
