@@ -269,73 +269,69 @@ class _HomeScreenState extends State<HomeScreen> {
             final coms = _commemorations;
             final i = ci % coms.length;
             final com = coms[i];
-            return AnimatedSize(
-              duration: const Duration(milliseconds: 450),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              clipBehavior: Clip.none, // الصورة بتمتد برّه حدود الكارت (لفوق وللجنبين)
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 700),
-                switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
-                child: KeyedSubtree(
-                  key: ValueKey('$i|${com.title}'),
-                  child: _SaintBackdrop(
-          wiki: com.wiki,
-          name: com.title,
-          date: today,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text('${weekdayName(today)} ${ar(today.day)} ${gregorianMonths[today.month - 1]}', style: context.heading(size: 28)),
-              ),
-              const SizedBox(height: 2),
-              Text('${ar(coptic.day)} ${coptic.monthName} ${ar(coptic.year)} للشهداء',
-                  style: TextStyle(fontSize: 15, color: c.accent, fontFeatures: const [FontFeature.tabularFigures()])),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: widget.onOpenSynaxarium,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(children: [
-                    CopticCross(size: 12, color: c.textFaint),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(com.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.text)),
-                        Text(com.detail, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: c.textFaint)),
-                      ]),
-                    ),
-                    Icon(Icons.chevron_left, color: c.textFaint, size: 18),
-                  ]),
+            // الخلفية (الصورة) والكارت ثابتين، والصورة الجديدة بتغطي القديمة بنعومة. النص بس هو اللي بيقلب
+            return _SaintBackdrop(
+              wiki: com.wiki,
+              name: com.title,
+              date: today,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('${weekdayName(today)} ${ar(today.day)} ${gregorianMonths[today.month - 1]}', style: context.heading(size: 28)),
                 ),
-              ),
-              // نقط صغيرة بتبيّن عدد التذكارات والحالي (لو أكتر من واحد)
-              if (coms.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Row(children: [
-                    for (var k = 0; k < coms.length; k++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        margin: const EdgeInsetsDirectional.only(end: 5),
-                        width: k == i ? 16 : 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(3),
-                          color: k == i ? c.accent : c.textFaint.withValues(alpha: .45),
-                        ),
+                const SizedBox(height: 2),
+                Text('${ar(coptic.day)} ${coptic.monthName} ${ar(coptic.year)} للشهداء',
+                    style: TextStyle(fontSize: 15, color: c.accent, fontFeatures: const [FontFeature.tabularFigures()])),
+                const SizedBox(height: 8),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 400),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 450),
+                    child: InkWell(
+                      key: ValueKey('$i|${com.title}'),
+                      onTap: widget.onOpenSynaxarium,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(children: [
+                          CopticCross(size: 12, color: c.textFaint),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(com.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.text)),
+                              Text(com.detail, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, color: c.textFaint)),
+                            ]),
+                          ),
+                          Icon(Icons.chevron_left, color: c.textFaint, size: 18),
+                        ]),
                       ),
-                  ]),
+                    ),
+                  ),
                 ),
-          ]),
-        ),
-                ),
-              ),
+                // نقط صغيرة بتبيّن عدد التذكارات والحالي (لو أكتر من واحد)
+                if (coms.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(children: [
+                      for (var k = 0; k < coms.length; k++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          margin: const EdgeInsetsDirectional.only(end: 5),
+                          width: k == i ? 16 : 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(3),
+                            color: k == i ? c.accent : c.textFaint.withValues(alpha: .45),
+                          ),
+                        ),
+                    ]),
+                  ),
+              ]),
             );
           },
         ),
@@ -502,7 +498,7 @@ class _TopButton extends StatelessWidget {
 
 /// صورة التذكار ورا رأس الصفحة: بتبدأ من شمال الشاشة بشفافية ٣٠٪ وبتتلاشى تدريجياً لحد نص الصفحة يمين،
 /// ومن تحت كمان، فمافيش حافة واضحة. الصور من جدول متراجع (SaintImages)، ولو مافيش صورة الرأس بيفضل زي ما هو.
-class _SaintBackdrop extends StatelessWidget {
+class _SaintBackdrop extends StatefulWidget {
   const _SaintBackdrop({required this.wiki, required this.name, required this.date, required this.child});
   final String? wiki;
   final String name;
@@ -510,49 +506,102 @@ class _SaintBackdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: AppSettings.instance,
-      builder: (context, _) => _build(context),
+  State<_SaintBackdrop> createState() => _SaintBackdropState();
+}
+
+class _SaintBackdropState extends State<_SaintBackdrop> {
+  String? _url;
+  bool _ready = false;
+  bool _hadUrl = false;
+  int _gen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_SaintBackdrop old) {
+    super.didUpdateWidget(old);
+    final sameDay = dateOnly(old.date) == dateOnly(widget.date);
+    if (old.wiki != widget.wiki || old.name != widget.name || !sameDay) {
+      // يوم جديد: صورة امبارح تختفي فورًا. تقليب تذكارات نفس اليوم: الصورة القديمة تفضل لحد ما الجديدة تغطيها (من غير وميض)
+      if (!sameDay) {
+        _url = null;
+        _ready = false;
+        _hadUrl = false;
+      }
+      _resolve();
+    }
+  }
+
+  void _resolve() {
+    final g = ++_gen;
+    SaintImages.instance.imageUrl(widget.wiki, widget.name, widget.date).then((u) {
+      if (!mounted || g != _gen) return;
+      setState(() {
+        _url = u;
+        _ready = true;
+        if (u != null) _hadUrl = true;
+      });
+    }).catchError((_) {
+      if (!mounted || g != _gen) return;
+      setState(() {
+        _url = null;
+        _ready = true;
+      });
+    });
+  }
+
+  /// الصورة الجديدة بتظهر تدريجيًا فوق القديمة وهي لسه كاملة، فالصفحة ما بتتكشفش وسطيهم.
+  Widget _crossfade(Widget photo) {
+    final key = ValueKey(_url ?? 'none|${widget.name}');
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 900),
+      transitionBuilder: (ch, anim) => ch.key == key ? FadeTransition(opacity: anim, child: ch) : ch,
+      child: KeyedSubtree(key: key, child: photo),
     );
   }
 
-  Widget _build(BuildContext context) {
-    return FutureBuilder<String?>(
-      // المفتاح بيخلّي صورة امبارح تختفي أول ما التذكار يتغيّر، مش تفضل لحد ما الجديدة تتحمّل
-      key: ValueKey('$wiki|$name|${dateOnly(date)}'),
-      future: SaintImages.instance.imageUrl(wiki, name, date),
-      builder: (context, snap) {
-        final url = snap.data;
-        // لو التذكار مالوش صورة متراجعة (أو الصورة مافتحتش) بيظهر الصليب القبطي مكانها
-        if (snap.connectionState != ConnectionState.done) return child;
-        // تصميم الزجاج (اختياري من الإعدادات): الصورة بعرض الشاشة وبتتلاشى، والنص على كارت زجاجي تحتها
-        if (url != null && AppSettings.instance.saintGlass) {
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final url = _url;
+        // لسه بنجيب الصورة لأول مرة
+        if (!_ready) return widget.child;
+        // تصميم الزجاج (اختياري من الإعدادات): الصورة بعرض الشاشة وبتتلاشى، والنص على كارت زجاجي تحتها.
+        // بيثبت طول ما اليوم فيه صورة (حتى لو تذكار منهم من غير صورة) عشان الشكل ما يتبدّلش وقت التقليب
+        if (AppSettings.instance.saintGlass && (url != null || _hadUrl)) {
           return _GlassSaint(
             // الصورة بتتأقلم مع جودتها: واضحة بألوانها، ومنخفضة الدقة بحبر + غسلة لون
-            photo: LayoutBuilder(
-              builder: (context, img) => AdaptiveSaintPhoto(
-                url: url,
-                // أعلى شوية من التصميم القديم عشان الرأس يتحط في نص الإطار بتناسق
-                alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight) + const Alignment(0, -.25),
-              ),
-            ),
-            child: child,
+            photo: _crossfade(url == null
+                ? const SizedBox.expand()
+                : LayoutBuilder(
+                    builder: (context, img) => AdaptiveSaintPhoto(
+                      url: url,
+                      // أعلى شوية من التصميم القديم عشان الرأس يتحط في نص الإطار بتناسق
+                      alignment: SaintImages.focus(widget.wiki, img.maxWidth, img.maxHeight) + const Alignment(0, -.25),
+                    ),
+                  )),
+            child: widget.child,
           );
         }
         // الصورة بشفافية من الشمال وبتتلاشى بتدرج خفيف ناحية اليمين، ومن فوق وتحت. مافيش صورة: الصليب القبطي
         return SaintBackdropLayer(
           dimmed: url == null,
-          photo: url == null
+          photo: _crossfade(url == null
               ? const _CrossBackdrop()
               : LayoutBuilder(
                   builder: (context, img) => SaintPhoto(
                     url: url,
-                    alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight),
+                    alignment: SaintImages.focus(widget.wiki, img.maxWidth, img.maxHeight),
                     fallback: const _CrossBackdrop(),
                   ),
-                ),
-          child: child,
+                )),
+          child: widget.child,
         );
       },
     );
@@ -565,8 +614,8 @@ class _GlassSaint extends StatelessWidget {
   const _GlassSaint({required this.photo, required this.child});
   final Widget photo, child;
 
-  static const _photoH = 300.0;
-  static const _overlap = 104.0; // قد إيه الكارت داخل على الصورة
+  static const _photoH = 262.0;
+  static const _overlap = 100.0; // قد إيه الكارت داخل على الصورة
 
   @override
   Widget build(BuildContext context) {
@@ -575,7 +624,7 @@ class _GlassSaint extends StatelessWidget {
     return Stack(clipBehavior: Clip.none, children: [
       // امتداد ضبابي للصورة لفوق لحد أعلى الشاشة: ألوانها بتدوب في الخلفية من غير حافة
       Positioned(
-        top: -26 - lift,
+        top: -52 - lift,
         left: -24,
         right: -24,
         height: _photoH + lift,
@@ -596,7 +645,7 @@ class _GlassSaint extends StatelessWidget {
         ),
       ),
       Positioned(
-        top: -26, // مرفوعة عشان الرأس يتحط في المنتصف بتناسق
+        top: -52, // مرفوعة عشان الرأس يتحط في المنتصف بتناسق وتتقلّل المسافة فوق
         left: -24,
         right: -24,
         height: _photoH,
