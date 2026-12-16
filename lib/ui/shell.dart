@@ -140,6 +140,13 @@ class ReadingPlanOverlay extends SubScreen {
   final ReadingPlan plan;
 }
 
+/// بيشيل مؤشر التمدد/التوهج عند حافة السكرول (السحب لتحت للبحث ليه كبسولته الخاصة).
+class _NoStretchBehavior extends MaterialScrollBehavior {
+  const _NoStretchBehavior();
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+}
+
 class SearchOverlay extends SubScreen {
   const SearchOverlay([this.query = '', this.scope, this.fromTop = false]);
   final String query;
@@ -853,7 +860,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           Positioned.fill(
             // المحتوى بيبدأ تحت منطقة التلاشي، فالتغبيش يلمس بس اللي بيطلع لفوق وأنت بتعمل سكرول
             // قرص بإصبعين يكبّر ويصغّر خط القراءة في كل الشاشات
-            child: NotificationListener<ScrollNotification>(
+            // من غير تأثير التمدد بتاع أندرويد: كان بيعزل طبقة المحتوى فتضيع تغبيش الكروت الزجاجية وقت السحب لتحت
+            child: ScrollConfiguration(
+              behavior: const _NoStretchBehavior(),
+              child: NotificationListener<ScrollNotification>(
               onNotification: _onPull,
               child: PinchZoom(
               enabled: top is! BibleMapOverlay,
@@ -931,6 +941,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   ),
                 ),
               ]),
+            ),
             ),
             ),
             ),

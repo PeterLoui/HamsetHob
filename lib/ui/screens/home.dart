@@ -487,7 +487,7 @@ class _GlassSaint extends StatelessWidget {
     return Stack(clipBehavior: Clip.none, children: [
       // امتداد ضبابي للصورة لفوق لحد أعلى الشاشة: ألوانها بتدوب في الخلفية من غير حافة
       Positioned(
-        top: 14 - lift,
+        top: -26 - lift,
         left: -24,
         right: -24,
         height: _photoH + lift,
@@ -508,7 +508,7 @@ class _GlassSaint extends StatelessWidget {
         ),
       ),
       Positioned(
-        top: 14, // نازلة شوية عشان الرأس يبان كامل تحت أزرار الرأس
+        top: -26, // مرفوعة عشان الرأس يتحط في المنتصف بتناسق
         left: -24,
         right: -24,
         height: _photoH,

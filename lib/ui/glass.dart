@@ -138,7 +138,7 @@ class FrostedCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [c.card.withValues(alpha: c.isDark ? .5 : .62), c.card.withValues(alpha: c.isDark ? .3 : .38)],
+                  colors: [c.card.withValues(alpha: c.isDark ? .58 : .7), c.card.withValues(alpha: c.isDark ? .42 : .55)],
                 ),
                 border: Border.all(color: c.accent.withValues(alpha: c.isDark ? .6 : .5), width: 1),
               ),

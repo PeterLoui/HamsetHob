@@ -65,10 +65,12 @@ class _AdaptiveSaintPhotoState extends State<AdaptiveSaintPhoto> {
         final l = snap.data;
         if (l == null) return const SizedBox.shrink();
         return LayoutBuilder(builder: (context, box) {
-          Widget img() => Image.memory(l.bytes, fit: BoxFit.cover, alignment: widget.alignment, filterQuality: FilterQuality.medium, gaplessPlayback: true, width: double.infinity, height: double.infinity);
+          Widget img() => Image.memory(l.bytes, fit: BoxFit.cover, alignment: widget.alignment, filterQuality: FilterQuality.high, gaplessPlayback: true, width: double.infinity, height: double.infinity);
           final needed = box.maxWidth * dpr;
           if (l.width >= needed * AdaptiveSaintPhoto.sharpRatio) return img();
-          return _InkPhoto(dark: c.isDark, ink: c.accent, child: img());
+          // التنعيم على قد التكبير: كل ما الصورة أصغر بالنسبة لمكانها كل ما المربعات أكبر ومحتاجة تنعيم أكتر
+          final upscale = needed / l.width / dpr;
+          return _InkPhoto(dark: c.isDark, ink: c.accent, soften: (upscale * .55).clamp(.9, 3.4), child: img());
         });
       },
     );
@@ -76,7 +78,8 @@ class _AdaptiveSaintPhotoState extends State<AdaptiveSaintPhoto> {
 }
 
 class _InkPhoto extends StatelessWidget {
-  const _InkPhoto({required this.dark, required this.ink, required this.child});
+  const _InkPhoto({required this.dark, required this.ink, required this.soften, required this.child});
+  final double soften;
   final bool dark;
   final Color ink;
   final Widget child;
@@ -93,8 +96,8 @@ class _InkPhoto extends StatelessWidget {
     Widget blur(double s, Widget w) => ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: s, sigmaY: s, tileMode: TileMode.clamp), child: w);
     return RepaintBoundary(
       child: Stack(fit: StackFit.expand, children: [
-        blur(2.2, Opacity(opacity: dark ? .3 : .34, child: child)),
-        blur(.9, ColorFiltered(colorFilter: filter, child: child)),
+        blur(soften * 2.4, Opacity(opacity: dark ? .3 : .34, child: child)),
+        blur(soften, ColorFiltered(colorFilter: filter, child: child)),
         CustomPaint(painter: _Grain(dark ? a : const Color(0xFF3A2A20))),
       ]),
     );
