@@ -15,6 +15,7 @@ import '../../data/memory.dart';
 import '../saint_ink.dart';
 import '../saint_photo.dart';
 import '../season_widgets.dart';
+import '../../data/net.dart' show normalizeArabic;
 import '../../data/saint_images.dart';
 import '../../data/store.dart';
 import '../../data/tasbeha.dart';
@@ -78,10 +79,18 @@ class _HomeScreenState extends State<HomeScreen> {
   DailyVerse? _verse;
   bool _verseFailed = false;
 
+  // لو في أكتر من تذكار في اليوم، كارت التذكار بيقلب بينهم لوحده (وبيثبت لو تذكار واحد)
+  final _ci = ValueNotifier<int>(0);
+  Timer? _rot;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _rot = Timer.periodic(const Duration(seconds: 7), (_) {
+      final n = _commemorations.length;
+      if (n > 1) _ci.value = (_ci.value + 1) % n;
+    });
   }
 
   @override
@@ -92,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _readings = null;
         _stories = null;
+        _ci.value = 0;
         _saying = null;
         _sayingShift = 0;
         _verse = null;
@@ -102,6 +112,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _rot?.cancel();
+    _ci.dispose();
     _retry?.cancel();
     super.dispose();
   }
@@ -136,6 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted && dateOnly(widget.today) == day) {
         setState(() => _stories = st);
         _syncCalendarWidget();
+        _warmImages();
       }
     }).catchError((_) {
       if (mounted && dateOnly(widget.today) == day) _retry = Timer(const Duration(seconds: 30), _loadReadings);
@@ -188,6 +201,42 @@ class _HomeScreenState extends State<HomeScreen> {
     return local;
   }
 
+  /// كل تذكارات اليوم: تذكار الجدول المحلي + باقي تذكارات السنكسار الكامل (من غير تكرار).
+  List<Commemoration> get _commemorations {
+    final local = Synaxarium.forDate(widget.today);
+    final stories = _stories ?? const <SaintStory>[];
+    if (local.generic) {
+      if (stories.isEmpty) return [local];
+      final n = stories.length;
+      return [
+        for (var i = 0; i < n; i++)
+          Commemoration(stories[i].title, n == 1 ? 'سنكسار اليوم' : 'تذكار ${ar(i + 1)} من ${ar(n)}', Kind.saint),
+      ];
+    }
+    final others = stories.where((s) => !_sameCommemoration(local.title, s.title)).toList();
+    if (others.isEmpty) return [local];
+    return [local, for (final s in others) Commemoration(s.title, 'من سنكسار اليوم', Kind.saint)];
+  }
+
+  /// نفس التذكار بصياغتين؟ كلمات مشتركة كتير (من غير كلمات «نياحة/استشهاد/القديس…»).
+  static bool _sameCommemoration(String a, String b) {
+    const stop = {'نياحه', 'استشهاد', 'القديس', 'القديسه', 'الشهيد', 'الانبا', 'البابا', 'تذكار', 'عيد', 'الاب', 'مار', 'ابونا'};
+    Set<String> toks(String s) => normalizeArabic(s).split(RegExp(r'\s+')).where((w) => w.length > 2 && !stop.contains(w)).toSet();
+    final x = toks(a), y = toks(b);
+    if (x.isEmpty || y.isEmpty) return false;
+    final common = x.intersection(y).length;
+    return common >= 2 || common == x.length || common == y.length;
+  }
+
+  /// نحمّل صور كل التذكارات قدام عشان التقليب ما يبانش فيه وميض.
+  void _warmImages() {
+    for (final c in _commemorations.skip(1)) {
+      SaintImages.instance.imageUrl(c.wiki, c.title, widget.today).then((u) {
+        if (u != null) SaintImages.instance.loadBytes(u);
+      }).catchError((_) {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) => _bookPage(context);
 
@@ -197,7 +246,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final c = context.colors;
     final today = widget.today;
     final coptic = CopticDate.fromGregorian(today);
-    final com = _commemoration;
     final v = _verse;
     final gospel = _readings?.liturgyGospel;
 
@@ -215,7 +263,24 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
         const SizedBox(height: 12),
         // صورة قديس اليوم أو العيد ورا التاريخ والتذكار: من الشمال، بشفافية ٣٠٪، وبتتلاشى لنص الصفحة
-        _SaintBackdrop(
+        ValueListenableBuilder<int>(
+          valueListenable: _ci,
+          builder: (context, ci, _) {
+            final coms = _commemorations;
+            final i = ci % coms.length;
+            final com = coms[i];
+            return AnimatedSize(
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              clipBehavior: Clip.none, // الصورة بتمتد برّه حدود الكارت (لفوق وللجنبين)
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 700),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                child: KeyedSubtree(
+                  key: ValueKey('$i|${com.title}'),
+                  child: _SaintBackdrop(
           wiki: com.wiki,
           name: com.title,
           date: today,
@@ -249,7 +314,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
               ),
+              // نقط صغيرة بتبيّن عدد التذكارات والحالي (لو أكتر من واحد)
+              if (coms.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(children: [
+                    for (var k = 0; k < coms.length; k++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        margin: const EdgeInsetsDirectional.only(end: 5),
+                        width: k == i ? 16 : 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(3),
+                          color: k == i ? c.accent : c.textFaint.withValues(alpha: .45),
+                        ),
+                      ),
+                  ]),
+                ),
           ]),
+        ),
+                ),
+              ),
+            );
+          },
         ),
         if (lentOn) ...[
           LentCard(season: lent, onTap: widget.onOpenLent),
