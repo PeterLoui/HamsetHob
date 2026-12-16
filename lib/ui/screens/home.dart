@@ -12,6 +12,7 @@ import '../../data/meditations.dart';
 import '../../core/season.dart';
 import '../../data/demiana.dart';
 import '../../data/memory.dart';
+import '../saint_ink.dart';
 import '../saint_photo.dart';
 import '../season_widgets.dart';
 import '../../data/saint_images.dart';
@@ -440,12 +441,12 @@ class _SaintBackdrop extends StatelessWidget {
         // تصميم الزجاج (اختياري من الإعدادات): الصورة بعرض الشاشة وبتتلاشى، والنص على كارت زجاجي تحتها
         if (url != null && AppSettings.instance.saintGlass) {
           return _GlassSaint(
+            // الصورة بتتأقلم مع جودتها: واضحة بألوانها، ومنخفضة الدقة بحبر + غسلة لون
             photo: LayoutBuilder(
-              builder: (context, img) => SaintPhoto(
+              builder: (context, img) => AdaptiveSaintPhoto(
                 url: url,
                 // أعلى شوية من التصميم القديم عشان الرأس يتحط في نص الإطار بتناسق
                 alignment: SaintImages.focus(wiki, img.maxWidth, img.maxHeight) + const Alignment(0, -.25),
-                fallback: const SizedBox.shrink(),
               ),
             ),
             child: child,

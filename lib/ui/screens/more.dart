@@ -198,7 +198,7 @@ class _MoreScreenState extends State<MoreScreen> {
             }
           }),
           _toggle('الثلج في الشتا', 'ثلج هادي في الرئيسية من صوم الميلاد لحد آخر يناير، وفرقعة لما تلمس أيقونة', settings.snow, (v) => settings.snow = v),
-          _toggle('صورة التذكار زجاجية', 'الصورة بعرض الشاشة وبتتلاشى، وتاريخ اليوم والتذكار في كارت زجاجي ضبابي تحتها', settings.saintGlass, (v) => settings.saintGlass = v),
+          _toggle('تصميم صورة التذكار الجديد', 'الصورة بعرض الشاشة وبتدوب في الخلفية، والتاريخ والتذكار في كارت زجاجي. لو الصورة منخفضة الجودة بتتعرض بحبر بلون الثيم بدل ما تبان مبكسلة. مقفول = التصميم القديم', settings.saintGlass, (v) => settings.saintGlass = v),
           _toggle('خط أميري للآيات', 'خط عربي جميل للنصوص المقدسة', settings.scriptureFont, (v) => settings.scriptureFont = v),
           const SizedBox(height: 10),
           _readingSize(),
