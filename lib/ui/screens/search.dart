@@ -53,8 +53,11 @@ class _Section {
 
 /// بحث واحد في التطبيق كله: الكتاب، والأجبية، والتسبحة، والسنكسار، والعظات، والدراسة، والمسابقات.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.onBack, required this.today, required this.actions, this.initialQuery = '', this.scope});
+  const SearchScreen({super.key, required this.onBack, required this.today, required this.actions, this.initialQuery = '', this.scope, this.controller});
   final String initialQuery;
+
+  /// مربع الكتابة في الشريط السفلي (بيتشارك مع الـ shell)؛ لو null بيبقى المربع جوه الصفحة.
+  final TextEditingController? controller;
 
   /// القسم اللي البحث يبدأ فيه (حسب الشاشة اللي فتحت منها)، وnull يعني كل التطبيق.
   final String? scope;
@@ -67,13 +70,21 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  late final _controller = TextEditingController(text: widget.initialQuery);
+  late final _controller = widget.controller ?? TextEditingController(text: widget.initialQuery);
+  late String _last = _controller.text;
+
+  void _tick() {
+    if (_controller.text == _last) return;
+    _last = _controller.text;
+    _onChanged(_last);
+  }
   late String? _scope = widget.scope;
   VerseRef? _ref;
 
   @override
   void initState() {
     super.initState();
+    if (widget.controller != null) _controller.addListener(_tick);
     if (widget.initialQuery.trim().length >= 2) WidgetsBinding.instance.addPostFrameCallback((_) => _run(widget.initialQuery));
   }
   Timer? _debounce;
@@ -100,7 +111,11 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
-    _controller.dispose();
+    if (widget.controller != null) {
+      _controller.removeListener(_tick);
+    } else {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
@@ -234,20 +249,20 @@ class _SearchScreenState extends State<SearchScreen> {
     final total = _sections.values.fold<int>(0, (n, s) => n + s.rows.length);
     final anyLoading = _sections.values.any((s) => s.loading);
     return ListView(
-      padding: EdgeInsets.fromLTRB(24, pad.top, 24, pad.bottom + 40),
+      padding: EdgeInsets.fromLTRB(24, pad.top, 24, (widget.controller != null ? bottomBarHeight(context) + 24 : pad.bottom) + 40),
       children: [
         ScreenHeader('بحث', subtitle: 'في الكتاب والصلوات والتسبحة والسنكسار والعظات والدراسة والمسابقات', onBack: widget.onBack),
-        // مكان الكتابة متوهّج بلون الثيم عشان يبان للمستخدم إنه هو المكان الأساسي
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .42 : .30), blurRadius: 18, spreadRadius: 1),
-              BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .22 : .16), blurRadius: 38, spreadRadius: 3),
-            ],
+        if (widget.controller == null)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .42 : .30), blurRadius: 18, spreadRadius: 1),
+                BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .22 : .16), blurRadius: 38, spreadRadius: 3),
+              ],
+            ),
+            child: AppSearchBar(placeholder: 'اكتب كلمة أو اسم قديس أو لحن', controller: _controller, onChanged: _onChanged, autofocus: widget.initialQuery.isEmpty),
           ),
-          child: AppSearchBar(placeholder: 'اكتب كلمة أو اسم قديس أو لحن', controller: _controller, onChanged: _onChanged, autofocus: widget.initialQuery.isEmpty),
-        ),
         const SizedBox(height: 12),
         SizedBox(
           height: 36,

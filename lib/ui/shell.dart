@@ -273,6 +273,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   bool _splash = true;
   DateTime? _lastBack;
   final _overlays = <SubScreen>[];
+  // مربع البحث بيعيش في الشريط السفلي مكان التبويبات
+  final _searchCtl = TextEditingController();
+  final _searchFocus = FocusNode();
   DateTime _today = DateTime.now();
   Timer? _dayTicker;
   DailyVerse? _lastVerse;
@@ -590,18 +593,30 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     for (final c in _scrolls) {
       c.dispose();
     }
+    _searchCtl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
-  void _open(SubScreen o) => setState(() {
-        _activePos = null;
-        _overlays.add(o);
-        _dockShown = true;
-      });
-  void _back() => setState(() {
-        _activePos = null;
-        _overlays.removeLast();
-      });
+  void _open(SubScreen o) {
+    if (o is SearchOverlay) {
+      _searchCtl.value = TextEditingValue(text: o.query, selection: TextSelection.collapsed(offset: o.query.length));
+      if (o.query.isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+    }
+    setState(() {
+      _activePos = null;
+      _overlays.add(o);
+      _dockShown = true;
+    });
+  }
+
+  void _back() {
+    if (_overlays.isNotEmpty && _overlays.last is SearchOverlay) _searchFocus.unfocus();
+    setState(() {
+      _activePos = null;
+      _overlays.removeLast();
+    });
+  }
 
   Future<void> _openChapterCommentary(int bibleBook, int chapter) async {
     final cat = await StudyCatalog.load();
@@ -746,6 +761,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onSermons: (q) => _open(SearchOverlay(q)),
           ),
         SearchOverlay(:final query, :final scope) => SearchScreen(
+            controller: _searchCtl,
             initialQuery: query,
             scope: scope,
             onBack: _back,
@@ -911,32 +927,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 ),
                 Positioned.fill(
                   child: AnimatedSwitcher(
-                    duration: Duration(milliseconds: top is SearchOverlay ? 650 : 250),
+                    duration: Duration(milliseconds: top is SearchOverlay ? 340 : 250),
                     reverseDuration: const Duration(milliseconds: 260),
                     switchInCurve: Curves.linear,
                     switchOutCurve: Curves.linear,
-                    // البحث بيقفز من مكان زرار البحث (تحت الشمال) بنطّة مرنة، ولما يتقفل بيتسحب جواه
-                    transitionBuilder: (child, anim) {
+                                        transitionBuilder: (child, anim) {
                       final isSearch = (child.key as ValueKey?)?.value is SearchOverlay;
                       if (!isSearch) return FadeTransition(opacity: anim, child: child);
-                      final sz = MediaQuery.sizeOf(context);
-                      final fromTop = ((child.key as ValueKey).value as SearchOverlay).fromTop;
-                      // بالسحب لتحت بينزل من فوق في النص، وبالزرار بيقفز من مكانه تحت الشمال
-                      final origin = fromTop
-                          ? Alignment(0, -1 + 2 * (MediaQuery.paddingOf(context).top + 40) / sz.height)
-                          : Alignment(
-                              -1 + 2 * (kDockInset + 32) / sz.width,
-                              1 - 2 * (safeBottom + kDockGap + 32) / sz.height,
-                            );
-                      final pop = CurvedAnimation(parent: anim, curve: const ElasticOutCurve(.7), reverseCurve: Curves.easeInCubic);
-                      return AnimatedBuilder(
-                        animation: pop,
-                        builder: (_, c) => Transform.scale(
-                          scale: (.02 + .98 * pop.value).clamp(.02, 1.15),
-                          alignment: origin,
-                          child: c,
-                        ),
-                        child: child,
+                      // البحث بيطلع من تحت (من مكان الشريط)، ولما يتقفل بينزل ناحيته
+                      final rise = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+                      return FadeTransition(
+                        opacity: rise,
+                        child: SlideTransition(position: Tween(begin: const Offset(0, .06), end: Offset.zero).animate(rise), child: child),
                       );
                     },
                     child: top != null
@@ -1012,7 +1014,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 ),
               ),
             ),
-          if (top == null) ...[
+          if (top == null || top is SearchOverlay) ...[
             Positioned(
               left: 0,
               right: 0,
@@ -1025,6 +1027,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 selectedIndex: _tab,
                 tabs: _tabs,
                 above: DockPlayer(onOpen: () => _open(const RadioOverlay())),
+                searchMode: top is SearchOverlay,
+                searchController: _searchCtl,
+                searchFocus: _searchFocus,
+                searchHint: 'اكتب كلمة أو اسم قديس أو لحن',
+                onSearchClose: _back,
                 onTabSelected: _go,
                 onTabReselected: _toTop,
                 onTabLongPress: _shortcuts,
