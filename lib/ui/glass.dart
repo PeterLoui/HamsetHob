@@ -328,7 +328,7 @@ class BottomNavBar extends StatefulWidget {
   State<BottomNavBar> createState() => _BottomNavBarState();
 }
 
-class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderStateMixin {
+class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMixin {
   int get selectedIndex => widget.selectedIndex;
   List<NavTab> get tabs => widget.tabs;
 
@@ -340,9 +340,13 @@ class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderSt
       _pos.value = _ola.value;
     });
 
+  // فتح/قفل البحث: مربع الكتابة بيتمدد من الزرار للجنب والكبسولة بتتلم ناحيته
+  late final AnimationController _morph = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), reverseDuration: const Duration(milliseconds: 320), value: widget.searchMode ? 1 : 0);
+
   @override
   void didUpdateWidget(BottomNavBar old) {
     super.didUpdateWidget(old);
+    if (old.searchMode != widget.searchMode) widget.searchMode ? _morph.forward() : _morph.reverse();
     if (old.selectedIndex != widget.selectedIndex) {
       _ola.set(widget.selectedIndex.toDouble());
       _clock.forward(from: 0);
@@ -352,6 +356,7 @@ class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderSt
   @override
   void dispose() {
     _clock.dispose();
+    _morph.dispose();
     _pos.dispose();
     super.dispose();
   }
@@ -413,8 +418,7 @@ class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderSt
           ),
         );
 
-    Widget tabsCapsule() => glassBox(
-          child: Padding(
+    Widget tabsInner() => Padding(
             padding: const EdgeInsets.all(6),
             child: LayoutBuilder(builder: (context, box) {
               final w = box.maxWidth;
@@ -479,13 +483,10 @@ class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderSt
                 ),
               );
             }),
-          ),
-        );
+          );
 
     // مربع البحث: بيحل مكان كبسولة التبويبات
-    Widget searchField() => glassBox(
-          glow: true,
-          child: Row(children: [
+    Widget searchInner() => Row(children: [
             const SizedBox(width: 18),
             Icon(Icons.search_rounded, color: c.accent, size: 24),
             const SizedBox(width: 10),
@@ -513,8 +514,7 @@ class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderSt
                     )
                   : const SizedBox(width: 14),
             ),
-          ]),
-        );
+          ]);
 
     final searching = widget.searchMode;
     // الكبسولة/المربع بيكبروا ويصغروا ناحية الزرار الدايري
@@ -546,19 +546,36 @@ class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderSt
           height: _orb,
           child: Row(children: [
             Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 340),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, if (cur != null) cur]),
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: ScaleTransition(scale: Tween(begin: .6, end: 1.0).animate(anim), alignment: anchor, child: child),
-                ),
-                child: searching
-                    ? KeyedSubtree(key: const ValueKey('search'), child: searchField())
-                    : KeyedSubtree(key: const ValueKey('tabs'), child: tabsCapsule()),
-              ),
+              child: LayoutBuilder(builder: (context, box) {
+                final full = box.maxWidth;
+                // الجزء اللي بيتمدد/بيتلم ناحية الزرار الدايري، بحافة كبسولة حقيقية في كل لحظة
+                Widget morphed(double width, double opacity, Widget inner, {bool glow = false}) => Align(
+                      alignment: anchor,
+                      child: SizedBox(
+                        width: width,
+                        child: glassBox(
+                          glow: glow,
+                          child: OverflowBox(
+                            alignment: anchor,
+                            minWidth: full,
+                            maxWidth: full,
+                            child: Opacity(opacity: opacity.clamp(0.0, 1.0), child: inner),
+                          ),
+                        ),
+                      ),
+                    );
+                return AnimatedBuilder(
+                  animation: _morph,
+                  builder: (context, _) {
+                    final t = Curves.easeInOutCubic.transform(_morph.value);
+                    final span = full - _orb;
+                    return Stack(children: [
+                      if (t < .98) Positioned.fill(child: morphed(full - span * t, 1 - t * 1.6, tabsInner())),
+                      if (t > .02) Positioned.fill(child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
+                    ]);
+                  },
+                );
+              }),
             ),
             if (hasAction) ...[
               const SizedBox(width: kOrbGap),
