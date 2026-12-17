@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
+import 'ola.dart';
 import 'theme.dart';
 
 // مكوّنات الواجهة: أسطح ثابتة بخطوط رفيعة (مخطوطة في الفاتح، سهرانية في الداكن).
@@ -315,9 +316,33 @@ class BottomNavBar extends StatefulWidget {
   State<BottomNavBar> createState() => _BottomNavBarState();
 }
 
-class _BottomNavBarState extends State<BottomNavBar> {
+class _BottomNavBarState extends State<BottomNavBar> with SingleTickerProviderStateMixin {
   int get selectedIndex => widget.selectedIndex;
   List<NavTab> get tabs => widget.tabs;
+
+  // الإبهام الزجاجي بيتحرك بـ Ola: لو ضغطت تبويب تاني وسط الحركة بيكمل بسلاسة من غير ارتداد.
+  late final Ola _ola = Ola(widget.selectedIndex.toDouble());
+  late final ValueNotifier<double> _pos = ValueNotifier(widget.selectedIndex.toDouble());
+  late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+    ..addListener(() {
+      _pos.value = _ola.value;
+    });
+
+  @override
+  void didUpdateWidget(BottomNavBar old) {
+    super.didUpdateWidget(old);
+    if (old.selectedIndex != widget.selectedIndex) {
+      _ola.set(widget.selectedIndex.toDouble());
+      _clock.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    _pos.dispose();
+    super.dispose();
+  }
 
   /// التبويب تحت نقطة [dx] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي).
   int _indexAt(double dx, double width, bool rtl) {
@@ -345,37 +370,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
     final glass = Color.lerp(base, c.accent, c.isDark ? .08 : .05)!;
     final rim = Colors.white.withValues(alpha: c.isDark ? .16 : .9);
     final hasAction = widget.actionIcon != null;
-
-    // لوح زجاج مغبّش (بيتعمل بشكل كبسولة أو دايرة)
-    Widget glassBox({required BorderRadius r, required Widget child, bool circle = false, bool glow = false}) => DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: circle ? null : r,
-            shape: circle ? BoxShape.circle : BoxShape.rectangle,
-            boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .45 : .12), blurRadius: 26, offset: const Offset(0, 10)),
-              if (glow) BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .4 : .3), blurRadius: 18, spreadRadius: 1),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: circle ? BorderRadius.circular(_orb) : r,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [glass.withValues(alpha: c.isDark ? .5 : .62), glass.withValues(alpha: c.isDark ? .38 : .46)],
-                  ),
-                  borderRadius: circle ? null : r,
-                  shape: circle ? BoxShape.circle : BoxShape.rectangle,
-                  border: Border.all(color: rim, width: 1.2),
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        );
+    final ink = c.isDark ? const Color(0xFF241A04) : Colors.white;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
@@ -399,94 +394,130 @@ class _BottomNavBarState extends State<BottomNavBar> {
               ),
             ),
           ),
+        // كبسولة واحدة: التبويبات + البحث جواها
         SizedBox(
           height: _orb,
-          child: Row(children: [
-            Expanded(
-              child: LayoutBuilder(builder: (context, box) {
-                final w = box.maxWidth;
-                final cell = w / n;
-                final cx = rtl ? w - (selectedIndex + .5) * cell : (selectedIndex + .5) * cell;
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) {
-                    widget.onTapAt?.call(d.globalPosition);
-                    final i = _indexAt(d.localPosition.dx, w, rtl);
-                    if (i == selectedIndex) {
-                      widget.onTabReselected?.call(i);
-                    } else {
-                      _pick(d.localPosition.dx, w, rtl);
-                    }
-                  },
-                  onLongPressStart: (d) {
-                    if (widget.onTabLongPress == null) return;
-                    HapticFeedback.mediumImpact();
-                    widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
-                  },
-                  onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
-                  onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    Positioned.fill(child: glassBox(r: BorderRadius.circular(radius), child: const SizedBox.expand())),
-                    // الشعاع: نور بينزل من حافة الشريط على التبويب المفتوح، بيتحرك بنعومة بين التبويبات
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(radius),
-                          child: Stack(children: [
-                            AnimatedPositioned(
-                              duration: const Duration(milliseconds: 420),
-                              curve: Curves.easeOutCubic,
-                              left: cx - cell * 1.1,
-                              width: cell * 2.2,
-                              top: 0,
-                              bottom: 0,
-                              child: CustomPaint(painter: _BeamPainter(c.accent, c.isDark)),
-                            ),
-                          ]),
-                        ),
-                      ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .45 : .12), blurRadius: 26, offset: const Offset(0, 10))],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [glass.withValues(alpha: c.isDark ? .5 : .62), glass.withValues(alpha: c.isDark ? .38 : .46)],
                     ),
-                    Row(children: [
-                      for (var i = 0; i < n; i++)
-                        Expanded(
-                          child: Semantics(
-                            selected: i == selectedIndex,
-                            button: true,
-                            label: tabs[i].label,
-                            child: ExcludeSemantics(child: _TabCell(tab: tabs[i], selected: i == selectedIndex)),
+                    borderRadius: BorderRadius.circular(radius),
+                    border: Border.all(color: rim, width: 1.2),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Row(children: [
+                      Expanded(
+                        child: LayoutBuilder(builder: (context, box) {
+                          final w = box.maxWidth;
+                          final cell = w / n;
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: (d) {
+                              widget.onTapAt?.call(d.globalPosition);
+                              final i = _indexAt(d.localPosition.dx, w, rtl);
+                              if (i == selectedIndex) {
+                                widget.onTabReselected?.call(i);
+                              } else {
+                                _pick(d.localPosition.dx, w, rtl);
+                              }
+                            },
+                            onLongPressStart: (d) {
+                              if (widget.onTabLongPress == null) return;
+                              HapticFeedback.mediumImpact();
+                              widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
+                            },
+                            onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
+                            onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
+                            child: ValueListenableBuilder<double>(
+                              valueListenable: _pos,
+                              builder: (context, pos, _) => Stack(clipBehavior: Clip.none, children: [
+                                // الإبهام الزجاجي: بيتحرك بين الأيقونات ومعاه وهج تحته
+                                Positioned(
+                                  left: (rtl ? (n - 1 - pos) : pos) * cell + 2,
+                                  width: cell - 4,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(radius - 6),
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: c.isDark
+                                              ? [const Color(0xFF3A342B), const Color(0xFF2A251E)]
+                                              : [Colors.white, const Color(0xFFF2ECE0)],
+                                        ),
+                                        border: Border.all(color: c.accent.withValues(alpha: .4)),
+                                        boxShadow: [
+                                          BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .5 : .4), blurRadius: 18, spreadRadius: -3, offset: const Offset(0, 8)),
+                                          BoxShadow(color: Colors.black.withValues(alpha: .14), blurRadius: 6, offset: const Offset(0, 2)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Row(children: [
+                                  for (var i = 0; i < n; i++)
+                                    Expanded(
+                                      child: Semantics(
+                                        selected: i == selectedIndex,
+                                        button: true,
+                                        label: tabs[i].label,
+                                        child: ExcludeSemantics(child: _TabCell(tab: tabs[i], weight: (1 - (pos - i).abs()).clamp(0.0, 1.0))),
+                                      ),
+                                    ),
+                                ]),
+                              ]),
+                            ),
+                          );
+                        }),
+                      ),
+                      if (hasAction) ...[
+                        Container(width: 1, height: 30, margin: const EdgeInsets.symmetric(horizontal: 6), color: c.hairline),
+                        Semantics(
+                          button: true,
+                          label: widget.actionLabel,
+                          child: ExcludeSemantics(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                widget.onAction?.call();
+                              },
+                              child: Container(
+                                width: _orb - 12,
+                                height: _orb - 12,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: c.accent,
+                                  boxShadow: [BoxShadow(color: c.accent.withValues(alpha: .5), blurRadius: 16, spreadRadius: -2)],
+                                ),
+                                child: Center(child: IconTheme(data: IconThemeData(color: ink, size: 24), child: widget.actionIcon!)),
+                              ),
+                            ),
                           ),
                         ),
+                      ],
                     ]),
-                  ]),
-                );
-              }),
-            ),
-            if (hasAction) ...[
-              const SizedBox(width: kOrbGap),
-              Semantics(
-                button: true,
-                label: widget.actionLabel,
-                child: ExcludeSemantics(
-                  child: GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      widget.onAction?.call();
-                    },
-                    child: SizedBox(
-                      width: _orb,
-                      height: _orb,
-                      child: glassBox(
-                        r: BorderRadius.circular(radius),
-                        circle: true,
-                        glow: true,
-                        child: Center(child: IconTheme(data: IconThemeData(color: c.accent, size: 25), child: widget.actionIcon!)),
-                      ),
-                    ),
                   ),
                 ),
               ),
-            ],
-          ]),
+            ),
+          ),
         ),
       ]),
     );
@@ -513,21 +544,22 @@ class DockInset extends InheritedWidget {
 const kDockLift = 0.0;
 
 class _TabCell extends StatelessWidget {
-  const _TabCell({required this.tab, required this.selected});
+  const _TabCell({required this.tab, required this.weight});
   final NavTab tab;
-  final bool selected;
+
+  /// 0..1: قد إيه الإبهام الزجاجي فوق التبويب ده (بيتغير تدريجيًا مع الحركة).
+  final double weight;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final on = selected ? (c.isDark ? Colors.white : c.accent) : c.textFaint;
+    final w = weight;
+    final on = Color.lerp(c.textFaint, c.isDark ? Colors.white : c.accent, w)!;
     return Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-          AnimatedScale(
-            scale: selected ? 1.1 : 1,
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutBack,
+          Transform.scale(
+            scale: 1 + .1 * w,
             child: IconTheme(data: IconThemeData(color: on, size: 23), child: tab.icon),
           ),
           if (tab.badge)
@@ -545,54 +577,11 @@ class _TabCell extends StatelessWidget {
         Text(
           tab.label,
           maxLines: 1,
-          style: TextStyle(fontSize: 10.5, height: 1.1, fontWeight: selected ? FontWeight.w800 : FontWeight.w500, color: selected ? c.text : c.textFaint),
+          style: TextStyle(fontSize: 10.5, height: 1.1, fontWeight: w > .5 ? FontWeight.w800 : FontWeight.w500, color: Color.lerp(c.textFaint, c.text, w)),
         ),
       ]),
     );
   }
-}
-
-/// شعاع نور ناعم: بينزل من حافة الشريط ويتسع لتحت، حوافه متغبّشة (مش مقطوعة) وبيخفت لحد ما يختفي،
-/// مع لمبة صغيرة متوهجة على الحافة وهالة ناعمة حوالين الأيقونة.
-class _BeamPainter extends CustomPainter {
-  _BeamPainter(this.hue, this.dark);
-  final Color hue;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2, h = size.height;
-    final a = dark ? .62 : .46;
-    final cone = Path()
-      ..moveTo(cx - 13, -8)
-      ..lineTo(cx + 13, -8)
-      ..lineTo(cx + size.width * .27, h * .96)
-      ..lineTo(cx - size.width * .27, h * .96)
-      ..close();
-    canvas.drawPath(
-      cone,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [hue.withValues(alpha: a), hue.withValues(alpha: a * .45), hue.withValues(alpha: 0)],
-          stops: const [0, .5, 1],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, h))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * .42), width: size.width * .42, height: h * .62),
-      Paint()
-        ..color = hue.withValues(alpha: dark ? .3 : .2)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
-    );
-    final lamp = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, 1.5), width: 30, height: 3.5), const Radius.circular(3));
-    canvas.drawRRect(lamp, Paint()..color = hue..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
-    canvas.drawRRect(lamp, Paint()..color = Color.lerp(hue, Colors.white, .35)!);
-  }
-
-  @override
-  bool shouldRepaint(_BeamPainter o) => o.hue != hue || o.dark != dark;
 }
 
 /// اختيار من عدة خيارات (العهد القديم/الجديد، ميلادي/قبطي، المظهر).
