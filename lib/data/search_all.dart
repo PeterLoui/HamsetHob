@@ -149,4 +149,43 @@ class BibleRef {
     if (chapter < 1 || chapter > book.chapters || verse < 1 || verse > 200) return null;
     return VerseRef(n, chapter, verse);
   }
+
+  // اختصارات ممكن تتلخبط مع كلمات عادية («في ٥ : ٣٠»): بتتحسب مرجع بس لو المرجع بين قوسين
+  static const _ambiguous = {'في', 'لا', 'هو', 'عد', 'نا', 'دا', 'جا', 'حب', 'مي', 'اس', 'تي', 'ام', 'را', 'عا', 'عو', 'اف', 'عب'};
+
+  static final _scan = RegExp(
+      r'((?:[1-3١-٣]\s*)?[\u0621-\u064A\u064B-\u065F]{2,}(?:\s+(?:الأولى|الاولى|الثانية|الثالثة))?)\s*([0-9٠-٩]{1,3})\s*[:：.]\s*([0-9٠-٩]{1,3})(?:\s*[-–]\s*([0-9٠-٩]{1,3}))?');
+
+  /// بيدوّر على مراجع الآيات جوه نص عادي («يو ٣ : ١٦» أو «١كو ١٣ : ٤ - ٧»)، ويرجّع مكان كل واحد في النص.
+  static List<RefMatch> scan(String text) {
+    final out = <RefMatch>[];
+    for (final m in _scan.allMatches(text)) {
+      final bookWord = normalizeArabic(m[1]!).replaceAll(RegExp(r'[0-9\s]'), '');
+      final before = m.start > 0 ? text[m.start - 1] : '';
+      if (_ambiguous.contains(bookWord) && before != '(' && before != '[' && before != '«') continue;
+      var start = m.start;
+      var ref = parse('${m[1]} ${m[2]} ${m[3]}');
+      // «ومز ٢٣ : ١» / «فيو ٣ : ١٦»: واو أو فاء العطف ملزوقة في أول الاسم
+      final w = m[1]!;
+      if (ref == null && w.length > 2 && (w.startsWith('و') || w.startsWith('ف')) && !RegExp(r'^[0-9١-٣]').hasMatch(w)) {
+        ref = parse('${w.substring(1)} ${m[2]} ${m[3]}');
+        if (ref != null) start += 1;
+      }
+      if (ref == null) continue;
+      int? end;
+      if (m[4] != null) {
+        end = int.tryParse(_norm(m[4]!));
+        if (end != null && end <= ref.verse) end = null;
+      }
+      out.add(RefMatch(start, m.end, ref, end));
+    }
+    return out;
+  }
+}
+
+class RefMatch {
+  const RefMatch(this.start, this.end, this.ref, this.endVerse);
+  final int start, end;
+  final VerseRef ref;
+  final int? endVerse;
 }

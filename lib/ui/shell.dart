@@ -40,6 +40,7 @@ import 'screens/lent.dart';
 import 'screens/memory.dart';
 import 'screens/search.dart';
 import 'bible_map.dart';
+import 'ref_text.dart';
 import 'intro.dart';
 import 'theme.dart';
 import 'keep_awake.dart';
@@ -855,7 +856,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: Stack(children: [
+        // أي نص فيه مرجع آية (الشرح…) بيفتح الأصحاح من هنا، والضغطة المطوّلة بتعمل معاينة
+        body: RefScope(
+          onOpen: (r) => _open(ChapterOverlay(r)),
+          child: Stack(children: [
           const Positioned.fill(child: Wallpaper()),
           Positioned.fill(
             // المحتوى بيبدأ تحت منطقة التلاشي، فالتغبيش يلمس بس اللي بيطلع لفوق وأنت بتعمل سكرول
@@ -1040,6 +1044,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
           if (_splash) Positioned.fill(child: StartupSplash(onDone: () => setState(() => _splash = false))),
         ]),
+        ),
       ),
     );
   }

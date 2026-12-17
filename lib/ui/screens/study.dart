@@ -7,6 +7,7 @@ import '../../data/quiz.dart';
 import '../../data/study.dart';
 import '../glass.dart';
 import '../study_path.dart';
+import '../ref_text.dart';
 import '../theme.dart';
 
 EdgeInsets _pad(BuildContext context) {
@@ -670,13 +671,13 @@ class CommentaryBlockView extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8, right: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(padding: const EdgeInsets.only(top: 10, left: 10), child: Icon(Icons.circle, size: 6, color: c.accent)),
-            Expanded(child: Text(b.text, style: TextStyle(fontSize: 16 * context.readingScale, height: 1.9, color: c.text))),
+            Expanded(child: RefText(b.text, style: TextStyle(fontSize: 16 * context.readingScale, height: 1.9, color: c.text))),
           ]),
         );
       case BlockKind.para:
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text(b.text, style: TextStyle(fontSize: 16 * context.readingScale, height: 1.9, color: c.text)),
+          child: RefText(b.text, style: TextStyle(fontSize: 16 * context.readingScale, height: 1.9, color: c.text)),
         );
     }
   }
