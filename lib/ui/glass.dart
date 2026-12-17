@@ -570,8 +570,8 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                     final t = Curves.easeInOutCubic.transform(_morph.value);
                     final span = full - _orb;
                     return Stack(children: [
-                      if (t < .98) Positioned.fill(child: morphed(full - span * t, 1 - t * 1.6, tabsInner())),
-                      if (t > .02) Positioned.fill(child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
+                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(full - span * t, 1 - t * 1.6, tabsInner())),
+                      if (t > .02 || widget.searchMode) Positioned.fill(key: const ValueKey('search'), child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
                     ]);
                   },
                 );
