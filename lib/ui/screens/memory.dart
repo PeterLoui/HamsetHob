@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/coptic.dart' show ar, dateOnly;
 import '../../data/bible.dart';
 import '../../data/memory.dart';
+import '../../share/verse_image.dart';
 import '../glass.dart';
 import '../theme.dart';
 
@@ -78,6 +79,7 @@ class MemoryScreen extends StatelessWidget {
                           ]),
                         ]),
                       ),
+                      RoundAction(icon: Icon(Icons.copy, color: c.textFaint, size: 18), onTap: () => VerseImage.copy(context, m.ref, m.text), tooltip: 'نسخ'),
                       RoundAction(icon: Icon(Icons.delete_outline, color: c.textFaint, size: 20), onTap: () => store.remove(m.ref), tooltip: 'شيل من الحفظ'),
                     ]),
                   ),

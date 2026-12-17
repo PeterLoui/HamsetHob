@@ -480,27 +480,39 @@ class _VerseTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Row(children: [
-      for (var i = 0; i < highlightColors.length; i++)
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 8),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: () => BibleMarks.instance.setHighlight(ref, current == i ? null : i),
-            child: Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: highlightColors[i].withValues(alpha: 1),
-                border: Border.all(color: current == i ? c.text : c.hairline, width: current == i ? 2 : 1),
+    // لوحة واحدة متناسقة: صف ألوان موزّع بالتساوي، وتحته صف أزرار موزّع بنفس الطريقة، من غير ما يطلع برا العرض
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      decoration: BoxDecoration(
+        color: c.card.withValues(alpha: .6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.hairline),
+      ),
+      child: Column(children: [
+        Row(children: [
+          for (var i = 0; i < highlightColors.length; i++)
+            Expanded(
+              child: Center(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => BibleMarks.instance.setHighlight(ref, current == i ? null : i),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: highlightColors[i].withValues(alpha: 1),
+                      border: Border.all(color: current == i ? c.text : c.hairline, width: current == i ? 2 : 1),
+                    ),
+                    child: current == i ? Icon(Icons.check, size: 16, color: c.text) : null,
+                  ),
+                ),
               ),
-              child: current == i ? Icon(Icons.check, size: 15, color: c.text) : null,
             ),
-          ),
-        ),
-      const Spacer(),
-      VerseActions(ref: ref, text: text, showCopy: true),
-    ]);
+        ]),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8), child: Divider(height: 1, color: c.hairline)),
+        VerseActions(ref: ref, text: text, showCopy: true, spread: true),
+      ]),
+    );
   }
 }

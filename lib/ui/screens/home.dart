@@ -852,10 +852,13 @@ class _NowPlayingCard extends StatelessWidget {
 
 /// أزرار الآية: حفظ في المفضلة ومشاركة كصورة.
 class VerseActions extends StatelessWidget {
-  const VerseActions({super.key, required this.ref, required this.text, this.showCopy = false});
+  const VerseActions({super.key, required this.ref, required this.text, this.showCopy = false, this.spread = false});
   final VerseRef ref;
   final String text;
   final bool showCopy;
+
+  /// بيوزّع الأزرار بالتساوي على عرض المكان (لوحة أدوات الآية)، بدل ما يتلموا في الطرف.
+  final bool spread;
 
   @override
   Widget build(BuildContext context) {
@@ -864,13 +867,12 @@ class VerseActions extends StatelessWidget {
       listenable: Favorites.instance,
       builder: (context, _) {
         final saved = Favorites.instance.contains(ref);
-        return Row(mainAxisSize: MainAxisSize.min, children: [
+        final items = <Widget>[
           RoundAction(
             icon: Icon(saved ? Icons.favorite : Icons.favorite_border, color: saved ? c.saint : c.textFaint, size: 19),
             onTap: () => Favorites.instance.toggle(ref, text),
             tooltip: 'حفظ في المفضلة',
           ),
-          const SizedBox(width: 8),
           if (MemoryStore.instance != null)
             ListenableBuilder(
               listenable: MemoryStore.instance!,
@@ -890,26 +892,26 @@ class VerseActions extends StatelessWidget {
                 );
               },
             ),
-          const SizedBox(width: 8),
           RoundAction(
             icon: Icon(Icons.edit_outlined, color: c.textFaint, size: 18),
             onTap: () => showJournalEditor(context, ref: ref, verse: text),
             tooltip: 'اكتب تأمل',
           ),
-          const SizedBox(width: 8),
           RoundAction(
             icon: Icon(Icons.ios_share, color: c.textFaint, size: 18),
             onTap: () => VerseImage.share(context, ref, text),
             tooltip: 'مشاركة كصورة',
           ),
-          if (showCopy) ...[
-            const SizedBox(width: 8),
+          if (showCopy)
             RoundAction(
               icon: Icon(Icons.copy, color: c.text, size: 18),
               onTap: () => VerseImage.copy(context, ref, text),
               tooltip: 'نسخ',
             ),
-          ],
+        ];
+        if (spread) return Row(children: [for (final w in items) Expanded(child: Center(child: w))]);
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(width: 8), items[i]],
         ]);
       },
     );
