@@ -471,48 +471,98 @@ class _ChapterScreenState extends State<ChapterScreen> {
 }
 
 /// أدوات الآية المختارة: تظليل بالألوان، وحفظ ومشاركة ونسخ.
-class _VerseTools extends StatelessWidget {
+class _VerseTools extends StatefulWidget {
   const _VerseTools({required this.ref, required this.text, required this.current});
   final VerseRef ref;
   final String text;
   final int? current;
 
   @override
+  State<_VerseTools> createState() => _VerseToolsState();
+}
+
+class _VerseToolsState extends State<_VerseTools> {
+  // الألوان مقفولة ورا زرار «تحديد» واحد؛ بتفتح مكان الأيقونات لما تدوس عليه
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // لوحة واحدة متناسقة: صف ألوان موزّع بالتساوي، وتحته صف أزرار موزّع بنفس الطريقة، من غير ما يطلع برا العرض
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-      decoration: BoxDecoration(
-        color: c.card.withValues(alpha: .6),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.hairline),
+    final cur = widget.current;
+    final tint = cur == null ? c.chip : highlightColors[cur % highlightColors.length].withValues(alpha: 1).withValues(alpha: .38);
+    Widget round({required Widget child, required VoidCallback onTap, String? tip}) => Semantics(
+          button: true,
+          label: tip,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Container(width: 40, height: 40, decoration: BoxDecoration(shape: BoxShape.circle, color: c.chip), child: Center(child: child)),
+          ),
+        );
+
+    final closed = Row(key: const ValueKey('closed'), children: [
+      Semantics(
+        button: true,
+        label: 'تحديد الآية بلون',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => setState(() => _open = true),
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: tint, border: Border.all(color: c.hairline)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.brush_outlined, size: 17, color: c.text),
+              const SizedBox(width: 6),
+              Text('تحديد', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.text)),
+            ]),
+          ),
+        ),
       ),
-      child: Column(children: [
-        Row(children: [
-          for (var i = 0; i < highlightColors.length; i++)
-            Expanded(
-              child: Center(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => BibleMarks.instance.setHighlight(ref, current == i ? null : i),
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: highlightColors[i].withValues(alpha: 1),
-                      border: Border.all(color: current == i ? c.text : c.hairline, width: current == i ? 2 : 1),
-                    ),
-                    child: current == i ? Icon(Icons.check, size: 16, color: c.text) : null,
-                  ),
+      Expanded(child: VerseActions(ref: widget.ref, text: widget.text, showCopy: true, spread: true)),
+    ]);
+
+    final colors = Row(key: const ValueKey('colors'), children: [
+      round(tip: 'إغلاق', onTap: () => setState(() => _open = false), child: Icon(Icons.close, size: 18, color: c.textSoft)),
+      for (var i = 0; i < highlightColors.length; i++)
+        Expanded(
+          child: Center(
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                BibleMarks.instance.setHighlight(widget.ref, cur == i ? null : i);
+                setState(() => _open = false);
+              },
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: highlightColors[i].withValues(alpha: 1),
+                  border: Border.all(color: cur == i ? c.text : c.hairline, width: cur == i ? 2 : 1),
                 ),
+                child: cur == i ? Icon(Icons.check, size: 16, color: c.text) : null,
               ),
             ),
-        ]),
-        Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8), child: Divider(height: 1, color: c.hairline)),
-        VerseActions(ref: ref, text: text, showCopy: true, spread: true),
-      ]),
+          ),
+        ),
+    ]);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.card.withValues(alpha: .6),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.hairline),
+      ),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: SlideTransition(position: Tween(begin: const Offset(.06, 0), end: Offset.zero).animate(anim), child: child)),
+        layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, if (cur != null) cur]),
+        child: _open ? colors : closed,
+      ),
     );
   }
 }
