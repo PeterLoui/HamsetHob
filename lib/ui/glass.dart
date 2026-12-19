@@ -1,64 +1,83 @@
-import 'dart:ui' show ImageFilter, TileMode;
+import 'dart:ui' as ui;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show HapticFeedback;
 
+import 'ola.dart';
 import 'theme.dart';
 
-/// إعدادات الزجاج السائل المشتركة في التطبيق كله (مستوحاة من Magic OS 11).
-const glassSettings = LiquidGlassSettings(
-  thickness: 26,
-  blur: 9,
-  glassColor: Color(0x24FFFFFF),
-  lightIntensity: .65,
-  saturation: 1.6,
-  refractiveIndex: 1.25,
-  chromaticAberration: .012,
-);
+// مكوّنات الواجهة: أسطح ثابتة بخطوط رفيعة (مخطوطة في الفاتح، سهرانية في الداكن).
 
-/// نسخة أكثر ضبابية للبطاقات التي تحمل نصوصاً طويلة.
-const frostedSettings = LiquidGlassSettings(
-  thickness: 22,
-  blur: 16,
-  glassColor: Color(0x30FFFFFF),
-  lightIntensity: .55,
-  saturation: 1.4,
-  refractiveIndex: 1.2,
-);
-
-/// خلفية متدرجة بفقاعات لونية ناعمة تتلون بالموسم الكنسي — هي ما ينكسر خلف الزجاج.
+/// خلفية الشاشات: لون ثابت.
 class Wallpaper extends StatelessWidget {
   const Wallpaper({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return ColoredBox(
+        color: context.colors.surface, child: const SizedBox.expand());
+  }
+}
+
+/// طبقة فوق المحتوى ورا شريط الحالة: المحتوى اللي بيطلع لفوق بيتغبّش ويختفي
+/// تدريجياً بدل ما يدخل تحت الساعة والأيقونات.
+class StatusBarFade extends StatelessWidget {
+  const StatusBarFade({super.key});
+
+  /// ارتفاع منطقة التلاشي تحت شريط الحالة.
+  static const fade = 28.0;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    Widget blob(Alignment a, double size, Color color) => Align(
-          alignment: a,
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+    final top = MediaQuery.paddingOf(context).top;
+    if (top <= 0) return const SizedBox.shrink();
+    final bg = c.surface;
+    final h = top + fade;
+    // تغبيش متدرّج: قوي ورا شريط الحالة وبيخف في شريطين تحته
+    Widget band(double from, double to, double sigma) => Positioned(
+          top: from,
+          height: to - from,
+          left: 0,
+          right: 0,
+          child: ClipRect(
+            child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                child: const SizedBox.expand()),
           ),
         );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: c.wallpaper),
-      ),
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 70, sigmaY: 70, tileMode: TileMode.decal),
+    return IgnorePointer(
+      child: SizedBox(
+        height: h,
         child: Stack(children: [
-          blob(const Alignment(1.1, -0.9), 340, c.blobs[0]),
-          blob(const Alignment(-1.2, -0.3), 380, c.blobs[1]),
-          blob(const Alignment(0.8, 0.35), 320, c.blobs[2]),
-          blob(const Alignment(-0.8, 1.1), 400, c.blobs[3]),
+          band(0, top, 12),
+          band(top, top + fade * .45, 6),
+          band(top + fade * .45, top + fade * .8, 2.5),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    bg.withValues(alpha: .92),
+                    bg.withValues(alpha: .78),
+                    bg.withValues(alpha: 0)
+                  ],
+                  stops: [0, top / h, 1],
+                ),
+              ),
+            ),
+          ),
         ]),
       ),
     );
   }
 }
 
-/// سطح زجاجي (GlassContainer من الحزمة) بزوايا Superellipse.
+/// بطاقة: كارت ثابت بخط رفيع.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -67,8 +86,6 @@ class GlassPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.onTap,
     this.height,
-    this.ownLayer = false,
-    this.settings,
   });
 
   final Widget child;
@@ -76,30 +93,76 @@ class GlassPanel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final double? height;
-  final bool ownLayer;
-  final LiquidGlassSettings? settings;
 
   @override
   Widget build(BuildContext context) {
-    Widget panel = GlassContainer(
-      useOwnLayer: ownLayer,
-      settings: settings ?? (ownLayer ? glassSettings : null),
-      shape: LiquidRoundedSuperellipse(borderRadius: radius),
+    final c = context.colors;
+    final r = BorderRadius.circular(radius.clamp(8, 16).toDouble());
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(
+          borderRadius: r, side: BorderSide(color: c.hairline)),
       clipBehavior: Clip.antiAlias,
-      height: height,
-      padding: padding,
-      child: child,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+            height: height, child: Padding(padding: padding, child: child)),
+      ),
     );
-    if (onTap != null) {
-      panel = GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: panel);
-    }
-    return panel;
   }
 }
 
-/// زر دائري صغير داخل البطاقات (ليس زجاجاً، لأن الحزمة تمنع الزجاج داخل الزجاج).
+/// كارت زجاجي ضبابي شفاف بفريم رفيع بلون الثيم (للكروت المميزة في الرئيسية).
+class FrostedCard extends StatelessWidget {
+  const FrostedCard({super.key, required this.child, this.radius = 18, this.padding = const EdgeInsets.all(16), this.onTap});
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: [BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .14 : .10), blurRadius: 24, spreadRadius: -4)],
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: r,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [c.card.withValues(alpha: c.isDark ? .5 : .62), c.card.withValues(alpha: c.isDark ? .3 : .38)],
+                ),
+                border: Border.all(color: c.accent.withValues(alpha: c.isDark ? .6 : .5), width: 1),
+              ),
+              child: InkWell(onTap: onTap, borderRadius: r, child: Padding(padding: padding, child: child)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// زر دائري صغير داخل البطاقات.
 class RoundAction extends StatelessWidget {
-  const RoundAction({super.key, required this.icon, required this.onTap, required this.tooltip, this.color, this.size = 40});
+  const RoundAction(
+      {super.key,
+      required this.icon,
+      required this.onTap,
+      required this.tooltip,
+      this.color,
+      this.size = 40});
   final Widget icon;
   final VoidCallback onTap;
   final String tooltip;
@@ -108,24 +171,25 @@ class RoundAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Semantics(
       button: true,
       label: tooltip,
       child: Material(
-        color: color ?? c.chip,
+        // الأيقونة لوحدها من غير دايرة، إلا لو الزرار له لون (زي التشغيل)
+        color: color ?? Colors.transparent,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox(width: size, height: size, child: Center(child: icon)),
+          child:
+              SizedBox(width: size, height: size, child: Center(child: icon)),
         ),
       ),
     );
   }
 }
 
-/// حبة نصية صغيرة (زر ثانوي داخل البطاقات).
+/// زر نصي صغير (ثانوي داخل البطاقات).
 class Pill extends StatelessWidget {
   const Pill(this.text, {super.key, this.onTap, this.filled = false});
   final String text;
@@ -135,17 +199,20 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final r = BorderRadius.circular(8);
     return Material(
-      color: filled ? c.accent : c.chip,
-      borderRadius: BorderRadius.circular(99),
+      color: filled ? c.live : c.chip,
+      borderRadius: r,
       child: InkWell(
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: r,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           child: Text(text,
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: filled ? const Color(0xFF2A1446) : c.text)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: filled ? c.onLive : c.text)),
         ),
       ),
     );
@@ -154,7 +221,8 @@ class Pill extends StatelessWidget {
 
 /// رأس الشاشات: عنوان + عنوان فرعي + زر رجوع اختياري.
 class ScreenHeader extends StatelessWidget {
-  const ScreenHeader(this.title, {super.key, this.subtitle, this.onBack, this.trailing});
+  const ScreenHeader(this.title,
+      {super.key, this.subtitle, this.onBack, this.trailing});
   final String title;
   final String? subtitle;
   final VoidCallback? onBack;
@@ -164,20 +232,24 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 16),
+      // مسافة في الآخر لزرار الإعدادات العائم (فوق الشمال)
+      padding: const EdgeInsetsDirectional.only(top: 12, bottom: 16, end: 44),
       child: Row(children: [
         if (onBack != null) ...[
-          GlassIconButton(
+          IconButton(
             icon: Icon(Icons.arrow_back, color: c.text),
-            onPressed: onBack!,
-            semanticLabel: 'رجوع',
+            onPressed: onBack,
+            tooltip: 'رجوع',
           ),
           const SizedBox(width: 12),
         ],
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: c.text)),
-            if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 13, color: c.textSoft)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: context.heading(size: 26)),
+            if (subtitle != null)
+              Text(subtitle!,
+                  style: TextStyle(fontSize: 13, color: c.textSoft)),
           ]),
         ),
         if (trailing != null) trailing!,
@@ -187,42 +259,705 @@ class ScreenHeader extends StatelessWidget {
 }
 
 /// تبويب في الشريط السفلي.
-class LiquidGlassTab {
+class NavTab {
   final String label;
   final Widget icon;
-  const LiquidGlassTab({required this.label, required this.icon});
+
+  /// نقطة تنبيه صغيرة على الأيقونة (فيه حاجة جديدة/مستنياك).
+  final bool badge;
+  const NavTab({required this.label, required this.icon, this.badge = false});
 }
 
-/// الشريط السفلي بالزجاج السائل (GlassTabBar.bottom = GlassBottomBar في الإصدارات الأحدث).
-class LiquidGlassBottomNavBar extends StatelessWidget {
-  final int selectedIndex;
-  final List<LiquidGlassTab> tabs;
-  final ValueChanged<int> onTabSelected;
-  final double opacity;
+/// ارتفاع صف التبويبات في الشريط السفلي بدون مساحة النظام (وبدون شريط المشغّل لو ظاهر).
+double bottomBarHeight(BuildContext context) => _orb + kDockGap;
 
-  const LiquidGlassBottomNavBar({
+
+/// الشريط عايم: هامش جانبي ومسافة من تحت (فوق منطقة النظام).
+const kDockInset = 14.0, kDockGap = 10.0;
+
+/// الشريط السفلي: كبسولة زجاج مغبّش عايمة فيها التبويبات، والتبويب المفتوح بيبقى كرة زجاجية متوهجة بلون الثيم بتنزلق بين الأيقونات،
+/// وجنبها زرار دايري زجاجي منفصل (البحث).
+/// اللمس على أي مكان في خانة التبويب بيفتحه، وسحب الإصبع على الشريط بيمرّ بين التبويبات.
+class BottomNavBar extends StatefulWidget {
+  final int selectedIndex;
+  final List<NavTab> tabs;
+  final ValueChanged<int> onTabSelected;
+
+  /// ضغط على التبويب المفتوح بالفعل (يرجّعه لأول الصفحة).
+  final ValueChanged<int>? onTabReselected;
+
+  /// ضغطة مطوّلة على تبويب (اختصارات).
+  final ValueChanged<int>? onTabLongPress;
+
+  /// مكان لمسة التبويب على الشاشة (لفرقعة الثلج).
+  final ValueChanged<Offset>? onTapAt;
+
+  /// ويدجت فوق التبويبات (شريط المشغّل)؛ بيرجّع [SizedBox.shrink] لما مفيش حاجة.
+  final Widget? above;
+
+  /// الزرار الزجاجي المنفصل جنب الشريط (البحث): أيقونته وإجراؤه واسمه (للقراءة بالصوت). من غيرهم مابيظهرش.
+  final Widget? actionIcon;
+  final VoidCallback? onAction;
+  final String? actionLabel;
+
+  /// وضع البحث: الكبسولة بتتبدل بمربع كتابة مكانها، والزرار الدايري بيبقى «إغلاق».
+  final bool searchMode;
+  final TextEditingController? searchController;
+  final FocusNode? searchFocus;
+  final String searchHint;
+  final VoidCallback? onSearchClose;
+
+  /// وضع القراءة: الشريط كله بيتلم ناحية اليمين (تحت «الرئيسية» بس) وبيفتح تاني بسحبة للشمال.
+  /// 0 = مفتوح، 1 = متلم؛ بيتحرك مع السكرول تدريجيًا (الـ shell هو اللي بيتحكم فيه).
+  final ValueListenable<double>? collapse;
+  final VoidCallback? onExpand;
+
+  const BottomNavBar({
     super.key,
     required this.selectedIndex,
     required this.tabs,
     required this.onTabSelected,
-    this.opacity = 1.0,
+    this.onTabReselected,
+    this.onTabLongPress,
+    this.onTapAt,
+    this.above,
+    this.actionIcon,
+    this.onAction,
+    this.actionLabel,
+    this.searchMode = false,
+    this.searchController,
+    this.searchFocus,
+    this.searchHint = 'ابحث',
+    this.onSearchClose,
+    this.collapse,
+    this.onExpand,
   });
+
+  @override
+  State<BottomNavBar> createState() => _BottomNavBarState();
+}
+
+class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMixin {
+  int get selectedIndex => widget.selectedIndex;
+  List<NavTab> get tabs => widget.tabs;
+
+  // الإبهام الزجاجي بيتحرك بـ Ola: لو ضغطت تبويب تاني وسط الحركة بيكمل بسلاسة من غير ارتداد.
+  late final Ola _ola = Ola(widget.selectedIndex.toDouble());
+  late final ValueNotifier<double> _pos = ValueNotifier(widget.selectedIndex.toDouble());
+  late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+    ..addListener(() {
+      _pos.value = _ola.value;
+    });
+
+  // فتح/قفل البحث: مربع الكتابة بيتمدد من الزرار للجنب والكبسولة بتتلم ناحيته
+  late final AnimationController _morph = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), reverseDuration: const Duration(milliseconds: 320), value: widget.searchMode ? 1 : 0);
+
+  static final _zero = ValueNotifier<double>(0);
+  ValueListenable<double> get _k => widget.collapse ?? _zero;
+
+  @override
+  void didUpdateWidget(BottomNavBar old) {
+    super.didUpdateWidget(old);
+    if (old.searchMode != widget.searchMode) widget.searchMode ? _morph.forward() : _morph.reverse();
+    if (old.selectedIndex != widget.selectedIndex) {
+      _ola.set(widget.selectedIndex.toDouble());
+      _clock.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    _morph.dispose();
+    _pos.dispose();
+    super.dispose();
+  }
+
+  /// التبويب تحت نقطة [dx] (بيراعي اتجاه الكتابة: الأول على اليمين في العربي).
+  int _indexAt(double dx, double width, bool rtl) {
+    final f = (dx / width).clamp(0.0, .9999);
+    final i = (f * tabs.length).floor();
+    return rtl ? tabs.length - 1 - i : i;
+  }
+
+  void _pick(double dx, double width, bool rtl) {
+    final i = _indexAt(dx, width, rtl);
+    if (i == selectedIndex) return;
+    HapticFeedback.selectionClick();
+    widget.onTabSelected(i);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Opacity(
-      opacity: opacity,
-      child: GlassTabBar.bottom(
-        selectedIndex: selectedIndex,
-        selectedIconColor: Theme.of(context).colorScheme.primary,
-        unselectedIconColor: Theme.of(context).colorScheme.onSurface,
-        selectedLabelColor: c.text,
-        unselectedLabelColor: c.textSoft,
-        settings: glassSettings,
-        indicatorColor: Colors.white.withValues(alpha: 0.1),
-        onTabSelected: onTabSelected,
-        tabs: tabs.map((t) => GlassTab(label: t.label, icon: t.icon)).toList(),
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final safe = MediaQuery.paddingOf(context).bottom;
+    final n = tabs.length;
+    const radius = _orb / 2;
+    // زجاج بلون الورق/الخشب بتاع التطبيق، وصبغة خفيفة من لون الثيم
+    final base = c.isDark ? const Color(0xFF1B1915) : c.card;
+    final glass = Color.lerp(base, c.accent, c.isDark ? .08 : .05)!;
+    final rim = Colors.white.withValues(alpha: c.isDark ? .16 : .9);
+    final hasAction = widget.actionIcon != null;
+    // لوح زجاج مغبّش (بيتعمل بشكل كبسولة أو دايرة)
+    Widget glassBox({required Widget child, bool circle = false, bool glow = false}) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: circle ? null : BorderRadius.circular(radius),
+            shape: circle ? BoxShape.circle : BoxShape.rectangle,
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .45 : .12), blurRadius: 26, offset: const Offset(0, 10)),
+              if (glow) BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .4 : .3), blurRadius: 18, spreadRadius: 1),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [glass.withValues(alpha: c.isDark ? .5 : .62), glass.withValues(alpha: c.isDark ? .38 : .46)],
+                  ),
+                  borderRadius: circle ? null : BorderRadius.circular(radius),
+                  shape: circle ? BoxShape.circle : BoxShape.rectangle,
+                  border: Border.all(color: rim, width: 1.2),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+
+    Widget tabsInner() => Padding(
+            padding: const EdgeInsets.all(6),
+            child: LayoutBuilder(builder: (context, box) {
+              final w = box.maxWidth;
+              final cell = w / n;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) {
+                  widget.onTapAt?.call(d.globalPosition);
+                  final i = _indexAt(d.localPosition.dx, w, rtl);
+                  if (i == selectedIndex) {
+                    widget.onTabReselected?.call(i);
+                  } else {
+                    _pick(d.localPosition.dx, w, rtl);
+                  }
+                },
+                onLongPressStart: (d) {
+                  if (widget.onTabLongPress == null) return;
+                  HapticFeedback.mediumImpact();
+                  widget.onTabLongPress!(_indexAt(d.localPosition.dx, w, rtl));
+                },
+                onHorizontalDragStart: (d) => _pick(d.localPosition.dx, w, rtl),
+                onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _pos,
+                  builder: (context, pos, _) => Stack(clipBehavior: Clip.none, children: [
+                    // الإبهام الزجاجي: بيتحرك بين الأيقونات ومعاه وهج تحته
+                    Positioned(
+                      left: (rtl ? (n - 1 - pos) : pos) * cell + 2,
+                      width: cell - 4,
+                      top: 0,
+                      bottom: 0,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(radius - 6),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: c.isDark ? [const Color(0xFF3A342B), const Color(0xFF2A251E)] : [Colors.white, const Color(0xFFF2ECE0)],
+                            ),
+                            border: Border.all(color: c.accent.withValues(alpha: .4)),
+                            boxShadow: [
+                              BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .5 : .4), blurRadius: 18, spreadRadius: -3, offset: const Offset(0, 8)),
+                              BoxShadow(color: Colors.black.withValues(alpha: .14), blurRadius: 6, offset: const Offset(0, 2)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(children: [
+                      for (var i = 0; i < n; i++)
+                        Expanded(
+                          child: Semantics(
+                            selected: i == selectedIndex,
+                            button: true,
+                            label: tabs[i].label,
+                            child: ExcludeSemantics(child: _TabCell(tab: tabs[i], weight: (1 - (pos - i).abs()).clamp(0.0, 1.0))),
+                          ),
+                        ),
+                    ]),
+                  ]),
+                ),
+              );
+            }),
+          );
+
+    // مربع البحث: بيحل مكان كبسولة التبويبات
+    Widget searchInner() => Row(children: [
+            const SizedBox(width: 18),
+            Icon(Icons.search_rounded, color: c.accent, size: 24),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: widget.searchController,
+                focusNode: widget.searchFocus,
+                textInputAction: TextInputAction.search,
+                style: TextStyle(color: c.text, fontSize: 16),
+                cursorColor: c.accent,
+                decoration: InputDecoration(
+                  hintText: widget.searchHint,
+                  hintStyle: TextStyle(color: c.textFaint, fontSize: 15),
+                  border: InputBorder.none,
+                  isCollapsed: true,
+                ),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: widget.searchController ?? ValueNotifier(0),
+              builder: (_, __) => (widget.searchController?.text.isNotEmpty ?? false)
+                  ? IconButton(
+                      icon: Icon(Icons.cancel, size: 20, color: c.textFaint),
+                      onPressed: () => widget.searchController?.clear(),
+                    )
+                  : const SizedBox(width: 14),
+            ),
+          ]);
+
+    final searching = widget.searchMode;
+    // الكبسولة/المربع بيكبروا ويصغروا ناحية الزرار الدايري
+    final anchor = rtl ? Alignment.centerLeft : Alignment.centerRight;
+    // وضع القراءة: الكبسولة بتتلم ناحية بداية الصف (اليمين في العربي) فتفضل «الرئيسية» بس
+    final home = rtl ? Alignment.centerRight : Alignment.centerLeft;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // المشغّل: كبسولة زجاج صغيرة فوق الشريط
+        if (widget.above != null && !searching)
+          AnimatedBuilder(
+            animation: _k,
+            builder: (context, child) {
+              final k = _k.value;
+              if (k >= .98) return const SizedBox.shrink();
+              return Align(heightFactor: 1 - k, child: Opacity(opacity: (1 - k * 1.6).clamp(0.0, 1.0), child: child));
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: glass.withValues(alpha: c.isDark ? .5 : .66),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: rim, width: 1),
+                    ),
+                    child: widget.above!,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        SizedBox(
+          height: _orb,
+          child: Row(children: [
+            Expanded(
+              child: LayoutBuilder(builder: (context, box) {
+                final full = box.maxWidth;
+                // الجزء اللي بيتمدد/بيتلم ناحية الزرار الدايري، بحافة كبسولة حقيقية في كل لحظة
+                Widget morphed(double width, double opacity, Widget inner, {bool glow = false, Alignment? al, Alignment? contentAl}) => Align(
+                      alignment: al ?? anchor,
+                      child: SizedBox(
+                        width: width,
+                        child: glassBox(
+                          glow: glow,
+                          child: OverflowBox(
+                            alignment: contentAl ?? al ?? anchor,
+                            minWidth: full,
+                            maxWidth: full,
+                            child: Opacity(opacity: opacity.clamp(0.0, 1.0), child: inner),
+                          ),
+                        ),
+                      ),
+                    );
+                // عرض خانة «الرئيسية» بالظبط (الإبهام + هوامش الكبسولة) عشان الزرار المتلم يبان كامل وطبيعي
+                final homeW = (full - 12) / n + 12;
+                return AnimatedBuilder(
+                  animation: Listenable.merge([_morph, _k]),
+                  builder: (context, _) {
+                    final t = Curves.easeInOutCubic.transform(_morph.value);
+                    final k = _k.value;
+                    final span = full - _orb;
+                    final tabsW = ui.lerpDouble(full - span * t, homeW, k)!;
+                    final al = Alignment.lerp(anchor, home, k)!;
+                    return Stack(children: [
+                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(tabsW, 1 - t * 1.6, IgnorePointer(ignoring: k > .02, child: tabsInner()), al: al, contentAl: k > 0 ? home : anchor)),
+                      if (t > .02 || widget.searchMode) Positioned.fill(key: const ValueKey('search'), child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
+                      // وهو متلم: لمسة على «الرئيسية» تفتح الشريط تاني
+                      if (k > .02)
+                        Positioned.fill(
+                          child: Align(
+                            alignment: home,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                widget.onExpand?.call();
+                              },
+                              child: SizedBox(width: homeW, height: _orb),
+                            ),
+                          ),
+                        ),
+                    ]);
+                  },
+                );
+              }),
+            ),
+            if (hasAction)
+              AnimatedBuilder(
+                animation: _k,
+                builder: (context, child) {
+                  final k = _k.value;
+                  return IgnorePointer(
+                    ignoring: k > .3,
+                    // من غير قص: القص كان بيقطع وهج الزرار فيطلع مربع
+                    child: SizedBox(
+                      width: (_orb + kOrbGap) * (1 - k),
+                      child: OverflowBox(
+                        alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
+                        minWidth: _orb + kOrbGap,
+                        maxWidth: _orb + kOrbGap,
+                        child: k == 0 ? child : Opacity(opacity: (1 - k * 1.4).clamp(0.0, 1.0), child: child),
+                      ),
+                    ),
+                  );
+                },
+                child: Row(children: [
+              const SizedBox(width: kOrbGap),
+              Semantics(
+                button: true,
+                label: searching ? 'إغلاق البحث' : widget.actionLabel,
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      searching ? widget.onSearchClose?.call() : widget.onAction?.call();
+                    },
+                    child: SizedBox(
+                      width: _orb,
+                      height: _orb,
+                      child: glassBox(
+                        circle: true,
+                        glow: true,
+                        child: Center(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            transitionBuilder: (ch, a) => RotationTransition(turns: Tween(begin: .25, end: 0.0).animate(a), child: FadeTransition(opacity: a, child: ch)),
+                            child: searching
+                                ? Icon(Icons.close_rounded, key: const ValueKey('x'), color: c.accent, size: 25)
+                                : KeyedSubtree(key: const ValueKey('s'), child: IconTheme(data: IconThemeData(color: c.accent, size: 25), child: widget.actionIcon!)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+                ]),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// حدود كبسولة التبويبات أفقيًا (يمين الشاشة في العربي) حسب درجة اللمّ [k] (٠ مفتوح … ١ متلم)؛ الثلج بيستخدمها عشان يعرف فين السند.
+(double, double) dockTabsSpan(double width, double k) {
+  final full = width - 2 * kDockInset - (_orb + kOrbGap) * (1 - k);
+  final homeW = (full - 12) / 4 + 12;
+  final w = full + (homeW - full) * k;
+  return (width - kDockInset - w, width - kDockInset);
+}
+
+/// ارتفاع صف الشريط وقطر الزرار الزجاجي، والمسافة بينهم (الثلج بيحتاجهم عشان يظبط مكانه).
+const _orb = 64.0;
+const kOrbGap = 10.0;
+
+/// المساحة اللي الشريط السفلي بياخدها من تحت المحتوى: الصفحات بتزودها على آخر السكرول
+/// عشان المحتوى يمتد تحت الزجاج المغبّش وآخر عنصر مايستخباش ورا الشريط.
+class DockInset extends InheritedWidget {
+  const DockInset({super.key, required this.bottom, required super.child});
+  final double bottom;
+
+  static double of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<DockInset>()?.bottom ?? 0;
+
+  @override
+  bool updateShouldNotify(DockInset old) => old.bottom != bottom;
+}
+
+/// الزيادة في ارتفاع صف الشريط عن الكبسولة (الزرار الدايري أكبر منها شوية).
+const kDockLift = 0.0;
+
+class _TabCell extends StatelessWidget {
+  const _TabCell({required this.tab, required this.weight});
+  final NavTab tab;
+
+  /// 0..1: قد إيه الإبهام الزجاجي فوق التبويب ده (بيتغير تدريجيًا مع الحركة).
+  final double weight;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final w = weight;
+    final on = Color.lerp(c.textFaint, c.isDark ? Colors.white : c.accent, w)!;
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          Transform.scale(
+            scale: 1 + .1 * w,
+            child: IconTheme(data: IconThemeData(color: on, size: 23), child: tab.icon),
+          ),
+          if (tab.badge)
+            PositionedDirectional(
+              end: -3,
+              top: -2,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle, border: Border.all(color: c.card, width: 1.5)),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 2),
+        Text(
+          tab.label,
+          maxLines: 1,
+          style: TextStyle(fontSize: 10.5, height: 1.1, fontWeight: w > .5 ? FontWeight.w800 : FontWeight.w500, color: Color.lerp(c.textFaint, c.text, w)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// اختيار من عدة خيارات (العهد القديم/الجديد، ميلادي/قبطي، المظهر).
+class AppSegmented extends StatelessWidget {
+  const AppSegmented(
+      {super.key,
+      required this.labels,
+      required this.selectedIndex,
+      required this.onSelected});
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(3),
+      decoration:
+          BoxDecoration(color: c.chip, borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Semantics(
+              selected: i == selectedIndex,
+              button: true,
+              child: Material(
+                color: i == selectedIndex
+                    ? (c.isDark ? const Color(0xFF3A342B) : c.card)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(7),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(7),
+                  onTap: () => onSelected(i),
+                  child: Center(
+                    child: Text(labels[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: i == selectedIndex
+                              ? FontWeight.w500
+                              : FontWeight.w400,
+                          color: i == selectedIndex ? c.text : c.textSoft,
+                        )),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// خانة البحث.
+class AppSearchBar extends StatelessWidget {
+  const AppSearchBar(
+      {super.key,
+      required this.placeholder,
+      required this.onChanged,
+      this.controller,
+      this.autofocus = false});
+  final bool autofocus;
+  final String placeholder;
+  final ValueChanged<String> onChanged;
+  final TextEditingController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final border = OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: c.hairline));
+    return SizedBox(
+      height: 48,
+      child: TextField(
+        controller: controller,
+        autofocus: autofocus,
+        onChanged: onChanged,
+        style: TextStyle(color: c.text, fontSize: 15),
+        cursorColor: c.accent,
+        decoration: InputDecoration(
+          hintText: placeholder,
+          hintStyle: TextStyle(color: c.textFaint, fontSize: 15),
+          prefixIcon: Icon(Icons.search, color: c.textFaint, size: 20),
+          filled: true,
+          fillColor: c.card,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          border: border,
+          enabledBorder: border,
+          focusedBorder:
+              border.copyWith(borderSide: BorderSide(color: c.textFaint)),
+        ),
+      ),
+    );
+  }
+}
+
+/// شريحة اختيار (أقسام العظات، إعادة المحاولة).
+class AppChip extends StatelessWidget {
+  const AppChip(
+      {super.key,
+      required this.label,
+      required this.onTap,
+      this.selected = false});
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = BorderRadius.circular(8);
+    return Material(
+      color: selected ? c.text : c.card,
+      shape: RoundedRectangleBorder(
+          borderRadius: r,
+          side: BorderSide(color: selected ? c.text : c.hairline)),
+      child: InkWell(
+        borderRadius: r,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: selected ? c.surface : c.text)),
+        ),
+      ),
+    );
+  }
+}
+
+/// شريط تقدّم العظة.
+class AppSlider extends StatelessWidget {
+  const AppSlider({super.key, required this.value, required this.onChanged});
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: 3,
+        activeTrackColor: c.live,
+        inactiveTrackColor: c.chip,
+        thumbColor: c.live,
+        overlayShape: SliderComponentShape.noOverlay,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+      ),
+      child: Slider(value: value, onChanged: onChanged),
+    );
+  }
+}
+
+/// مفتاح تشغيل/إيقاف في الإعدادات.
+class AppSwitch extends StatelessWidget {
+  const AppSwitch(
+      {super.key,
+      required this.value,
+      required this.onChanged,
+      required this.label});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      label: label,
+      child: Switch(
+        value: value,
+        onChanged: onChanged,
+        thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? c.onLive : c.card),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? c.live : c.chip),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+    );
+  }
+}
+
+/// زرار أيقونة (الإصحاح السابق/التالي).
+class AppIconButton extends StatelessWidget {
+  const AppIconButton(
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.onTap});
+  final Widget icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = BorderRadius.circular(10);
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: c.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: r, side: BorderSide(color: c.hairline)),
+        child: InkWell(
+            borderRadius: r,
+            onTap: onTap,
+            child: SizedBox(width: 64, height: 48, child: Center(child: icon))),
       ),
     );
   }
