@@ -577,7 +577,8 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                         ),
                       ),
                     );
-                const homeW = 76.0;
+                // عرض خانة «الرئيسية» بالظبط (الإبهام + هوامش الكبسولة) عشان الزرار المتلم يبان كامل وطبيعي
+                final homeW = (full - 12) / n + 12;
                 return AnimatedBuilder(
                   animation: Listenable.merge([_morph, _coll]),
                   builder: (context, _) {
@@ -616,15 +617,14 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                   final k = Curves.easeInOutCubic.transform(_coll.value);
                   return IgnorePointer(
                     ignoring: k > .3,
-                    child: ClipRect(
-                      child: SizedBox(
-                        width: (_orb + kOrbGap) * (1 - k),
-                        child: OverflowBox(
-                          alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
-                          minWidth: _orb + kOrbGap,
-                          maxWidth: _orb + kOrbGap,
-                          child: Opacity(opacity: (1 - k * 1.4).clamp(0.0, 1.0), child: child),
-                        ),
+                    // من غير قص: القص كان بيقطع وهج الزرار فيطلع مربع
+                    child: SizedBox(
+                      width: (_orb + kOrbGap) * (1 - k),
+                      child: OverflowBox(
+                        alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
+                        minWidth: _orb + kOrbGap,
+                        maxWidth: _orb + kOrbGap,
+                        child: k == 0 ? child : Opacity(opacity: (1 - k * 1.4).clamp(0.0, 1.0), child: child),
                       ),
                     ),
                   );
