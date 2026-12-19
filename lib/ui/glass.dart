@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'ola.dart';
@@ -307,7 +308,8 @@ class BottomNavBar extends StatefulWidget {
   final VoidCallback? onSearchClose;
 
   /// وضع القراءة: الشريط كله بيتلم ناحية اليمين (تحت «الرئيسية» بس) وبيفتح تاني بسحبة للشمال.
-  final bool collapsed;
+  /// 0 = مفتوح، 1 = متلم؛ بيتحرك مع السكرول تدريجيًا (الـ shell هو اللي بيتحكم فيه).
+  final ValueListenable<double>? collapse;
   final VoidCallback? onExpand;
 
   const BottomNavBar({
@@ -327,7 +329,7 @@ class BottomNavBar extends StatefulWidget {
     this.searchFocus,
     this.searchHint = 'ابحث',
     this.onSearchClose,
-    this.collapsed = false,
+    this.collapse,
     this.onExpand,
   });
 
@@ -350,12 +352,12 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
   // فتح/قفل البحث: مربع الكتابة بيتمدد من الزرار للجنب والكبسولة بتتلم ناحيته
   late final AnimationController _morph = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), reverseDuration: const Duration(milliseconds: 320), value: widget.searchMode ? 1 : 0);
 
-  late final AnimationController _coll = AnimationController(vsync: this, duration: const Duration(milliseconds: 430), reverseDuration: const Duration(milliseconds: 480), value: widget.collapsed ? 1 : 0);
+  static final _zero = ValueNotifier<double>(0);
+  ValueListenable<double> get _k => widget.collapse ?? _zero;
 
   @override
   void didUpdateWidget(BottomNavBar old) {
     super.didUpdateWidget(old);
-    if (old.collapsed != widget.collapsed) widget.collapsed ? _coll.forward() : _coll.reverse();
     if (old.searchMode != widget.searchMode) widget.searchMode ? _morph.forward() : _morph.reverse();
     if (old.selectedIndex != widget.selectedIndex) {
       _ola.set(widget.selectedIndex.toDouble());
@@ -367,7 +369,6 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
   void dispose() {
     _clock.dispose();
     _morph.dispose();
-    _coll.dispose();
     _pos.dispose();
     super.dispose();
   }
@@ -537,20 +538,28 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // المشغّل: كبسولة زجاج صغيرة فوق الشريط
-        if (widget.above != null && !searching && !widget.collapsed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: glass.withValues(alpha: c.isDark ? .5 : .66),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: rim, width: 1),
+        if (widget.above != null && !searching)
+          AnimatedBuilder(
+            animation: _k,
+            builder: (context, child) {
+              final k = _k.value;
+              if (k >= .98) return const SizedBox.shrink();
+              return Align(heightFactor: 1 - k, child: Opacity(opacity: (1 - k * 1.6).clamp(0.0, 1.0), child: child));
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: glass.withValues(alpha: c.isDark ? .5 : .66),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: rim, width: 1),
+                    ),
+                    child: widget.above!,
                   ),
-                  child: widget.above!,
                 ),
               ),
             ),
@@ -580,10 +589,10 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                 // عرض خانة «الرئيسية» بالظبط (الإبهام + هوامش الكبسولة) عشان الزرار المتلم يبان كامل وطبيعي
                 final homeW = (full - 12) / n + 12;
                 return AnimatedBuilder(
-                  animation: Listenable.merge([_morph, _coll]),
+                  animation: Listenable.merge([_morph, _k]),
                   builder: (context, _) {
                     final t = Curves.easeInOutCubic.transform(_morph.value);
-                    final k = Curves.easeInOutCubic.transform(_coll.value);
+                    final k = _k.value;
                     final span = full - _orb;
                     final tabsW = ui.lerpDouble(full - span * t, homeW, k)!;
                     final al = Alignment.lerp(anchor, home, k)!;
@@ -612,9 +621,9 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
             ),
             if (hasAction)
               AnimatedBuilder(
-                animation: _coll,
+                animation: _k,
                 builder: (context, child) {
-                  final k = Curves.easeInOutCubic.transform(_coll.value);
+                  final k = _k.value;
                   return IgnorePointer(
                     ignoring: k > .3,
                     // من غير قص: القص كان بيقطع وهج الزرار فيطلع مربع
@@ -667,6 +676,14 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
       ]),
     );
   }
+}
+
+/// حدود كبسولة التبويبات أفقيًا (يمين الشاشة في العربي) حسب درجة اللمّ [k] (٠ مفتوح … ١ متلم)؛ الثلج بيستخدمها عشان يعرف فين السند.
+(double, double) dockTabsSpan(double width, double k) {
+  final full = width - 2 * kDockInset - (_orb + kOrbGap) * (1 - k);
+  final homeW = (full - 12) / 4 + 12;
+  final w = full + (homeW - full) * k;
+  return (width - kDockInset - w, width - kDockInset);
 }
 
 /// ارتفاع صف الشريط وقطر الزرار الزجاجي، والمسافة بينهم (الثلج بيحتاجهم عشان يظبط مكانه).

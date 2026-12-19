@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../core/season.dart';
+import 'glass.dart' show dockTabsSpan;
 
 /// موسم الثلج: من بداية صوم الميلاد (١٦ هاتور) لحد آخر يناير.
 class SnowSeason {
@@ -45,7 +47,7 @@ class _Burst {
 /// ثلج هادي بيتساقط وبيتجمع على حافة الشريط السفلي. بالنهار: ثلج ناعم على سماء جليدية.
 /// بالليل (الوضع الداكن): ثلج أكتر ونسمة هوا، وقبعات ثلج على أيقونات الشريط.
 class SnowLayer extends StatefulWidget {
-  const SnowLayer({super.key, required this.floor, required this.dark, required this.active});
+  const SnowLayer({super.key, required this.floor, required this.dark, required this.active, this.dockK});
 
   /// ارتفاع الشريط السفلي (وشريط المشغّل لو ظاهر) من تحت الشاشة؛ الثلج بيتجمع فوقه.
   final double floor;
@@ -53,6 +55,9 @@ class SnowLayer extends StatefulWidget {
 
   /// الطبقة ظاهرة فعلاً (الرئيسية)؛ لو لأ مابنحسبش حاجة.
   final bool active;
+
+  /// درجة لمّ الشريط (٠ مفتوح … ١ متلم): السند اللي الثلج قاعد عليه بيضيق مع اللمّ، وأي ثلج يفقد سنده بيقع.
+  final ValueListenable<double>? dockK;
 
   @override
   State<SnowLayer> createState() => _SnowLayerState();
@@ -75,10 +80,13 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
   bool _seeded = false;
   bool _still = false;
 
-  /// الثلج بيتجمّع على الشريط بس: من بعد زاويته الشمال لحد النتوء بتاع التبويب المفتوح (الرئيسية)، مش على عرض الشاشة كله.
-  (double, double) get _span {
-    // الكبسولة من هامش ١٤ لحد زرار البحث (٦٤ + ١٠ مسافة) على الشمال؛ وبنبعد ٢٤ عن زواياها المدوّرة
-    return (14.0 + 74 + 24, _size.width - 14 - 24);
+  /// الثلج بيتجمّع على كبسولة التبويبات بس، وحدودها بتتحرك مع لمّ الشريط؛ بنبعد ٢٤ عن زواياها المدوّرة.
+  (double, double) _spanNow = (0, 0);
+  (double, double) get _span => _spanNow;
+
+  void _refreshSpan() {
+    final (l, r) = dockTabsSpan(_size.width, widget.dockK?.value ?? 0);
+    _spanNow = (l + 24, r - 24);
   }
 
   bool _on(int col) {
@@ -127,7 +135,7 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
       if (h < 1.5) continue;
       final n = h > 10 ? 3 : (h > 5 ? 2 : 1);
       for (var k = 0; k < n; k++) {
-        _clumps.add(_Part(i * cw + _rnd(0, cw), floorY - _rnd(0, h), _rnd(-18, 18), _rnd(-10, 25), _rnd(1.6, 3.4) + h * .06, 520));
+        _clumps.add(_Part(i * cw + _rnd(0, cw), floorY - _rnd(0, h), _rnd(-18, 18), _rnd(-10, 25), _rnd(1.6, 3.4) + h * .06, 1250));
       }
       _pile[i] = 0;
     }
@@ -161,6 +169,7 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
 
   void _seed() {
     _seeded = true;
+    _refreshSpan();
     _flakes.clear();
     for (var i = 0; i < _count; i++) {
       _flakes.add(_make(anywhere: true));
@@ -199,6 +208,7 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
     final dt = math.min(.05, (now - _last).inMicroseconds / 1e6);
     _last = now;
     if (!widget.active || _size.isEmpty) return;
+    _refreshSpan();
     if (!_seeded) _seed();
     _t += dt;
     // الأرضية بتتحرك بنعومة لما الشريط يختفي أو يظهر
@@ -240,8 +250,29 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
         }
       }
     }
+    // الثلج اللي فقد سنده (الكبسولة ضاقت): بينهار ويقع بالجاذبية من مكانه، العمود اللي على الحافة الأول
     for (var i = 0; i < _cols; i++) {
-      if (!_on(i)) _pile[i] = 0;
+      if (_on(i) || _pile[i] <= .3) continue;
+      final h = _pile[i];
+      final n = (h / 3.2).ceil().clamp(1, 7);
+      final away = (i + .5) * cw < (_span.$1 + _span.$2) / 2 ? -1.0 : 1.0; // بينزلق ناحية الطرف اللي اتفتح
+      for (var q = 0; q < n; q++) {
+        _clumps.add(_Part(i * cw + _rnd(0, cw), floorY - h * (q + _rnd(.1, .9)) / n, away * _rnd(2, 20), _rnd(0, 18), _rnd(1.3, 2.9) + h * .05, 1250));
+      }
+      _pile[i] = 0;
+    }
+    if ((widget.dockK?.value ?? 0) > .02) {
+      for (var b = 0; b < _caps.length; b++) {
+        if (_caps[b] > .3) {
+          // قبعة الأيقونة بتقع لما الشريط يتلم
+          final cell = (_size.width - 28 - 74) / 4;
+          final cx = _size.width - 14 - (b + .5) * cell;
+          for (var q = 0; q < 2; q++) {
+            _clumps.add(_Part(cx + _rnd(-8, 8), floorY + 18, _rnd(-12, 12), _rnd(0, 10), _rnd(1.2, 2.2), 1250));
+          }
+          _caps[b] = 0;
+        }
+      }
     }
     for (final b in _bursts) {
       b.t += dt;
@@ -255,6 +286,8 @@ class _SnowLayerState extends State<SnowLayer> with SingleTickerProviderStateMix
     _bursts.removeWhere((b) => b.t >= b.life);
     for (final q in _clumps) {
       q.vy += q.g * dt;
+      q.vy *= 1 - .35 * dt; // مقاومة هوا خفيفة: السرعة النهائية معقولة
+      q.vx *= 1 - .9 * dt;
       q.x += q.vx * dt;
       q.y += q.vy * dt;
     }
@@ -346,7 +379,7 @@ class _SnowPainter extends CustomPainter {
     );
 
     // قبعات ثلج فوق أيقونات الشريط (بالليل بس)
-    if (dark) {
+    if (dark && (s.widget.dockK?.value ?? 0) < .02) {
       final cap = Paint()..color = const Color(0xFFEEF4FF);
       // الكبسولة من ١٤ لحد زرار البحث، والرئيسية مفتوحة (الكرة): القبعات على الأيقونات التلاتة التانية
       final cell = (size.width - 28 - 74) / 4;

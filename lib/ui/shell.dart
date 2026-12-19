@@ -263,12 +263,30 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> with WidgetsBindingObserver {
+class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int _tab = 0;
   // التبويبات اللي اتفتحت بتفضل محفوظة (سكرول وحالة) بدل ما تتبني من الأول كل مرة
   final _built = <int>{0};
   final _scrolls = List.generate(4, (_) => ScrollController());
   bool _dockShown = true;
+  // درجة لمّ الشريط (٠ مفتوح … ١ متلم): بتمشي مع السكرول بالتدريج، ولما يقف بتكمّل لأقرب حالة
+  final _dockK = ValueNotifier<double>(0);
+  late final AnimationController _dockAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))
+    ..addListener(() => _dockK.value = _dockFrom + (_dockTo - _dockFrom) * Curves.easeOutCubic.transform(_dockAnim.value));
+  double _dockFrom = 0, _dockTo = 0;
+
+  void _settleDock(double to) {
+    final shown = to == 0;
+    if (_dockShown != shown) setState(() => _dockShown = shown);
+    if ((_dockK.value - to).abs() < .005) {
+      _dockAnim.stop();
+      _dockK.value = to;
+      return;
+    }
+    _dockFrom = _dockK.value;
+    _dockTo = to;
+    _dockAnim.forward(from: 0);
+  }
   bool _intro = !AppSettings.instance.introSeen;
   bool _splash = true;
   DateTime? _lastBack;
@@ -300,6 +318,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _tab = i;
       _built.add(i);
       _dockShown = true;
+      _dockAnim.stop();
+      _dockK.value = 0;
     });
     if (i == 2) AppSettings.instance.readingsSeen = _todayKey;
   }
@@ -310,7 +330,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (c.hasClients && c.offset > 0) {
       c.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
     }
-    if (!_dockShown) setState(() => _dockShown = true);
+    if (_dockK.value > 0 || !_dockShown) _settleDock(0);
   }
 
   /// البحث بيبدأ في القسم اللي إنت فيه (الكتاب → الكتاب المقدس…)، وتقدر تغيّره بالشرائح.
@@ -344,7 +364,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     ScrollPosition? p = _overlays.isEmpty ? (_scrolls[_tab].hasClients ? _scrolls[_tab].position : null) : _activePos;
     if (p == null || !p.hasPixels || p.pixels <= p.minScrollExtent + 1) return;
     p.animateTo(p.minScrollExtent, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
-    if (!_dockShown) setState(() => _dockShown = true);
+    if (_dockK.value > 0 || !_dockShown) _settleDock(0);
   }
 
   bool _onPull(ScrollNotification n) {
@@ -425,12 +445,20 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (n is ScrollUpdateNotification) {
       final d = n.scrollDelta ?? 0;
       final px = n.metrics.pixels;
-      if (px <= 40 && !_dockShown) {
-        setState(() => _dockShown = true);
-      } else if (d > 4 && px > 90 && _dockShown) {
-        setState(() => _dockShown = false);
-      } else if (d < -4 && !_dockShown) {
-        setState(() => _dockShown = true);
+      if (px <= 40) {
+        if (_dockK.value > 0 && !_dockAnim.isAnimating) _settleDock(0);
+      } else if (d != 0) {
+        // السكرول بالإصبع: الشريط بيقفل لما تنزل ويفتح لما تطلع، بالتدريج على قد المسافة
+        _dockAnim.stop();
+        _dockK.value = (_dockK.value + d / 170).clamp(0.0, 1.0);
+      }
+    } else if (n is ScrollEndNotification) {
+      if (n.metrics.pixels <= 40) {
+        _settleDock(0);
+      } else if (_dockK.value > 0 && _dockK.value < 1) {
+        _settleDock(_dockK.value > .5 ? 1 : 0);
+      } else {
+        _settleDock(_dockK.value);
       }
     }
     return false;
@@ -593,6 +621,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     for (final c in _scrolls) {
       c.dispose();
     }
+    _dockAnim.dispose();
+    _dockK.dispose();
     _searchCtl.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -607,6 +637,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _activePos = null;
       _overlays.add(o);
       _dockShown = true;
+      _dockAnim.stop();
+      _dockK.value = 0;
     });
   }
 
@@ -978,6 +1010,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     enabled: show,
                     child: SnowLayer(
                       floor: _dockShown ? barArea + mini : barArea,
+                      dockK: _dockK,
                       dark: context.colors.isDark,
                       active: show,
                     ),
@@ -1021,8 +1054,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               bottom: 0,
               child: BottomNavBar(
                 selectedIndex: _tab,
-                collapsed: !_dockShown && top == null,
-                onExpand: () => setState(() => _dockShown = true),
+                collapse: _dockK,
+                onExpand: () => _settleDock(0),
                 tabs: _tabs,
                 above: DockPlayer(onOpen: () => _open(const RadioOverlay())),
                 searchMode: top is SearchOverlay,
