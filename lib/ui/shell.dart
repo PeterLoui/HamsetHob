@@ -977,7 +977,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   child: TickerMode(
                     enabled: show,
                     child: SnowLayer(
-                      floor: _dockShown ? barArea + mini : safeBottom,
+                      floor: _dockShown ? barArea + mini : barArea,
                       dark: context.colors.isDark,
                       active: show,
                     ),
@@ -1019,12 +1019,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               left: 0,
               right: 0,
               bottom: 0,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                offset: _dockShown ? Offset.zero : const Offset(0, 1),
-                child: BottomNavBar(
+              child: BottomNavBar(
                 selectedIndex: _tab,
+                collapsed: !_dockShown && top == null,
+                onExpand: () => setState(() => _dockShown = true),
                 tabs: _tabs,
                 above: DockPlayer(onOpen: () => _open(const RadioOverlay())),
                 searchMode: top is SearchOverlay,
@@ -1039,7 +1037,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 actionIcon: const Icon(Icons.search_rounded),
                 actionLabel: 'بحث',
                 onAction: _openSearch,
-              )),
+              ),
             ),
           ],
           if (_intro)

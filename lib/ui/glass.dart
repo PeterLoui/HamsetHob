@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -305,6 +306,10 @@ class BottomNavBar extends StatefulWidget {
   final String searchHint;
   final VoidCallback? onSearchClose;
 
+  /// وضع القراءة: الشريط كله بيتلم ناحية اليمين (تحت «الرئيسية» بس) وبيفتح تاني بسحبة للشمال.
+  final bool collapsed;
+  final VoidCallback? onExpand;
+
   const BottomNavBar({
     super.key,
     required this.selectedIndex,
@@ -322,6 +327,8 @@ class BottomNavBar extends StatefulWidget {
     this.searchFocus,
     this.searchHint = 'ابحث',
     this.onSearchClose,
+    this.collapsed = false,
+    this.onExpand,
   });
 
   @override
@@ -343,9 +350,12 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
   // فتح/قفل البحث: مربع الكتابة بيتمدد من الزرار للجنب والكبسولة بتتلم ناحيته
   late final AnimationController _morph = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), reverseDuration: const Duration(milliseconds: 320), value: widget.searchMode ? 1 : 0);
 
+  late final AnimationController _coll = AnimationController(vsync: this, duration: const Duration(milliseconds: 430), reverseDuration: const Duration(milliseconds: 480), value: widget.collapsed ? 1 : 0);
+
   @override
   void didUpdateWidget(BottomNavBar old) {
     super.didUpdateWidget(old);
+    if (old.collapsed != widget.collapsed) widget.collapsed ? _coll.forward() : _coll.reverse();
     if (old.searchMode != widget.searchMode) widget.searchMode ? _morph.forward() : _morph.reverse();
     if (old.selectedIndex != widget.selectedIndex) {
       _ola.set(widget.selectedIndex.toDouble());
@@ -357,6 +367,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
   void dispose() {
     _clock.dispose();
     _morph.dispose();
+    _coll.dispose();
     _pos.dispose();
     super.dispose();
   }
@@ -519,12 +530,14 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
     final searching = widget.searchMode;
     // الكبسولة/المربع بيكبروا ويصغروا ناحية الزرار الدايري
     final anchor = rtl ? Alignment.centerLeft : Alignment.centerRight;
+    // وضع القراءة: الكبسولة بتتلم ناحية بداية الصف (اليمين في العربي) فتفضل «الرئيسية» بس
+    final home = rtl ? Alignment.centerRight : Alignment.centerLeft;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // المشغّل: كبسولة زجاج صغيرة فوق الشريط
-        if (widget.above != null && !searching)
+        if (widget.above != null && !searching && !widget.collapsed)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: ClipRRect(
@@ -549,14 +562,14 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
               child: LayoutBuilder(builder: (context, box) {
                 final full = box.maxWidth;
                 // الجزء اللي بيتمدد/بيتلم ناحية الزرار الدايري، بحافة كبسولة حقيقية في كل لحظة
-                Widget morphed(double width, double opacity, Widget inner, {bool glow = false}) => Align(
-                      alignment: anchor,
+                Widget morphed(double width, double opacity, Widget inner, {bool glow = false, Alignment? al, Alignment? contentAl}) => Align(
+                      alignment: al ?? anchor,
                       child: SizedBox(
                         width: width,
                         child: glassBox(
                           glow: glow,
                           child: OverflowBox(
-                            alignment: anchor,
+                            alignment: contentAl ?? al ?? anchor,
                             minWidth: full,
                             maxWidth: full,
                             child: Opacity(opacity: opacity.clamp(0.0, 1.0), child: inner),
@@ -564,20 +577,59 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                         ),
                       ),
                     );
+                const homeW = 76.0;
                 return AnimatedBuilder(
-                  animation: _morph,
+                  animation: Listenable.merge([_morph, _coll]),
                   builder: (context, _) {
                     final t = Curves.easeInOutCubic.transform(_morph.value);
+                    final k = Curves.easeInOutCubic.transform(_coll.value);
                     final span = full - _orb;
+                    final tabsW = ui.lerpDouble(full - span * t, homeW, k)!;
+                    final al = Alignment.lerp(anchor, home, k)!;
                     return Stack(children: [
-                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(full - span * t, 1 - t * 1.6, tabsInner())),
+                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(tabsW, 1 - t * 1.6, IgnorePointer(ignoring: k > .02, child: tabsInner()), al: al, contentAl: k > 0 ? home : anchor)),
                       if (t > .02 || widget.searchMode) Positioned.fill(key: const ValueKey('search'), child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
+                      // وهو متلم: لمسة على «الرئيسية» تفتح الشريط تاني
+                      if (k > .02)
+                        Positioned.fill(
+                          child: Align(
+                            alignment: home,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                widget.onExpand?.call();
+                              },
+                              child: SizedBox(width: homeW, height: _orb),
+                            ),
+                          ),
+                        ),
                     ]);
                   },
                 );
               }),
             ),
-            if (hasAction) ...[
+            if (hasAction)
+              AnimatedBuilder(
+                animation: _coll,
+                builder: (context, child) {
+                  final k = Curves.easeInOutCubic.transform(_coll.value);
+                  return IgnorePointer(
+                    ignoring: k > .3,
+                    child: ClipRect(
+                      child: SizedBox(
+                        width: (_orb + kOrbGap) * (1 - k),
+                        child: OverflowBox(
+                          alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
+                          minWidth: _orb + kOrbGap,
+                          maxWidth: _orb + kOrbGap,
+                          child: Opacity(opacity: (1 - k * 1.4).clamp(0.0, 1.0), child: child),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: Row(children: [
               const SizedBox(width: kOrbGap),
               Semantics(
                 button: true,
@@ -608,7 +660,8 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                   ),
                 ),
               ),
-            ],
+                ]),
+              ),
           ]),
         ),
       ]),
