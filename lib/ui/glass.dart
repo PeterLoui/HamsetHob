@@ -595,7 +595,8 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                     final k = _k.value;
                     final span = full - _orb;
                     final tabsW = ui.lerpDouble(full - span * t, homeW, k)!;
-                    final al = Alignment.lerp(anchor, home, k)!;
+                    // الكبسولة ملزوقة بناحية «الرئيسية» طول اللمّ (من غير ما تنزلق للنص وترجع)؛ وهي مفتوحة العرض كامل فمفيش فرق
+                    final al = k > 0 ? home : anchor;
                     return Stack(children: [
                       if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(tabsW, 1 - t * 1.6, IgnorePointer(ignoring: k > .02, child: tabsInner()), al: al, contentAl: k > 0 ? home : anchor)),
                       if (t > .02 || widget.searchMode) Positioned.fill(key: const ValueKey('search'), child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
