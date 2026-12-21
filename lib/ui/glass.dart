@@ -477,7 +477,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
           ),
         );
 
-    Widget tabsInner() => Padding(
+    Widget tabsInner(double k) => Padding(
             padding: const EdgeInsets.all(6),
             child: LayoutBuilder(builder: (context, box) {
               final w = box.maxWidth;
@@ -502,7 +502,13 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                 onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, w, rtl),
                 child: ValueListenableBuilder<double>(
                   valueListenable: _pos,
-                  builder: (context, pos, _) => Stack(clipBehavior: Clip.none, children: [
+                  builder: (context, pos, _) {
+                    // اللمّ (زي Opentune): الصف كله بينزلق ناحية الرئيسية لحد ما التبويب المفتوح يقف في نص الدايرة، والباقي بيخفت
+                    final fromHome = (pos + .5) * cell + 6 - _miniRow / 2;
+                    final dx = (rtl ? 1 : -1) * fromHome * k;
+                    return Transform.translate(
+                      offset: Offset(dx, 0),
+                      child: Stack(clipBehavior: Clip.none, children: [
                     // الإبهام الزجاجي: بيتحرك بين الأيقونات ومعاه وهج تحته
                     Positioned(
                       left: (rtl ? (n - 1 - pos) : pos) * cell + 2,
@@ -510,7 +516,9 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                       top: 0,
                       bottom: 0,
                       child: IgnorePointer(
-                        child: DecoratedBox(
+                        child: Opacity(
+                          opacity: (1 - k * 1.8).clamp(0.0, 1.0),
+                          child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(radius - 6),
                             gradient: LinearGradient(
@@ -525,6 +533,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                             ],
                           ),
                         ),
+                        ),
                       ),
                     ),
                     Row(children: [
@@ -534,11 +543,13 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                             selected: i == selectedIndex,
                             button: true,
                             label: tabs[i].label,
-                            child: ExcludeSemantics(child: _TabCell(tab: tabs[i], weight: (1 - (pos - i).abs()).clamp(0.0, 1.0))),
+                            child: ExcludeSemantics(child: _TabCell(tab: tabs[i], weight: (1 - (pos - i).abs()).clamp(0.0, 1.0), fold: k)),
                           ),
                         ),
                     ]),
                   ]),
+                    );
+                  },
                 ),
               );
             }),
@@ -628,25 +639,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                     final tabsW = ui.lerpDouble(full - span * t, _miniRow, k)!;
                     final rowH = ui.lerpDouble(_orb, _miniRow, k)!;
                     final al = k > 0 ? home : anchor;
-                    final homeIcon = (k - .4) * 2.4;
-                    final inner = Stack(children: [
-                      Opacity(opacity: (1 - k * 2.2).clamp(0.0, 1.0), child: IgnorePointer(ignoring: k > .02, child: tabsInner())),
-                      if (k > .3)
-                        Positioned.fill(
-                          child: Align(
-                            alignment: home,
-                            child: SizedBox(
-                              width: _miniRow,
-                              child: Center(
-                                child: Opacity(
-                                  opacity: homeIcon.clamp(0.0, 1.0),
-                                  child: IconTheme(data: IconThemeData(color: c.isDark ? Colors.white : c.accent, size: 26), child: tabs[selectedIndex].icon),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ]);
+                    final inner = IgnorePointer(ignoring: k > .02, child: tabsInner(k));
                     return Stack(children: [
                       // المشغّل المدمج: بيطلع في نص الصف بين دايرة «الرئيسية» ودايرة البحث لما الشريط يتلم
                       if (widget.compactAbove != null && k > .45)
@@ -763,7 +756,10 @@ class DockInset extends InheritedWidget {
 const kDockLift = 0.0;
 
 class _TabCell extends StatelessWidget {
-  const _TabCell({required this.tab, required this.weight});
+  const _TabCell({required this.tab, required this.weight, this.fold = 0});
+
+  /// 0..1: درجة اللمّ؛ بيخفّي التبويبات التانية وبيشيل الاسم وينزل الأيقونة.
+  final double fold;
   final NavTab tab;
 
   /// 0..1: قد إيه الإبهام الزجاجي فوق التبويب ده (بيتغير تدريجيًا مع الحركة).
@@ -774,9 +770,14 @@ class _TabCell extends StatelessWidget {
     final c = context.colors;
     final w = weight;
     final on = Color.lerp(c.textFaint, c.isDark ? Colors.white : c.accent, w)!;
-    return Center(
+    final f = fold;
+    return Opacity(
+      opacity: (w + (1 - w) * (1 - f * 1.6)).clamp(0.0, 1.0),
+      child: Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+        Transform.translate(
+          offset: Offset(0, 7 * f * w),
+          child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
           Transform.scale(
             scale: 1 + .1 * w,
             child: IconTheme(data: IconThemeData(color: on, size: 23), child: tab.icon),
@@ -792,13 +793,21 @@ class _TabCell extends StatelessWidget {
               ),
             ),
         ]),
+        ),
         const SizedBox(height: 2),
-        Text(
-          tab.label,
-          maxLines: 1,
-          style: TextStyle(fontSize: 10.5, height: 1.1, fontWeight: w > .5 ? FontWeight.w800 : FontWeight.w500, color: Color.lerp(c.textFaint, c.text, w)),
+        Opacity(
+          opacity: (1 - f * 2.5).clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, 6 * f),
+            child: Text(
+              tab.label,
+              maxLines: 1,
+              style: TextStyle(fontSize: 10.5, height: 1.1, fontWeight: w > .5 ? FontWeight.w800 : FontWeight.w500, color: Color.lerp(c.textFaint, c.text, w)),
+            ),
+          ),
         ),
       ]),
+      ),
     );
   }
 }
