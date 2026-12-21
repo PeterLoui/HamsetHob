@@ -602,10 +602,11 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
               child: LayoutBuilder(builder: (context, box) {
                 final full = box.maxWidth;
                 // الجزء اللي بيتمدد/بيتلم ناحية الزرار الدايري، بحافة كبسولة حقيقية في كل لحظة
-                Widget morphed(double width, double opacity, Widget inner, {bool glow = false, Alignment? al, Alignment? contentAl}) => Align(
+                Widget morphed(double width, double opacity, Widget inner, {bool glow = false, Alignment? al, Alignment? contentAl, double? height}) => Align(
                       alignment: al ?? anchor,
                       child: SizedBox(
                         width: width,
+                        height: height,
                         child: glassBox(
                           glow: glow,
                           child: OverflowBox(
@@ -624,7 +625,8 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                     final k = _k.value;
                     final span = full - _orb;
                     // اللمّ: الكبسولة بتضيق لدايرة «الرئيسية» (٦٤) ملزوقة بيمين الصف؛ التبويبات بتخفت بسرعة قبل ما الدايرة تضيق عليها
-                    final tabsW = ui.lerpDouble(full - span * t, _orb, k)!;
+                    final tabsW = ui.lerpDouble(full - span * t, _miniRow, k)!;
+                    final rowH = ui.lerpDouble(_orb, _miniRow, k)!;
                     final al = k > 0 ? home : anchor;
                     final homeIcon = (k - .4) * 2.4;
                     final inner = Stack(children: [
@@ -634,11 +636,11 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                           child: Align(
                             alignment: home,
                             child: SizedBox(
-                              width: _orb,
+                              width: _miniRow,
                               child: Center(
                                 child: Opacity(
                                   opacity: homeIcon.clamp(0.0, 1.0),
-                                  child: IconTheme(data: IconThemeData(color: c.isDark ? Colors.white : c.accent, size: 27), child: tabs[0].icon),
+                                  child: IconTheme(data: IconThemeData(color: c.isDark ? Colors.white : c.accent, size: 26), child: tabs[selectedIndex].icon),
                                 ),
                               ),
                             ),
@@ -657,15 +659,15 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                             child: Builder(builder: (_) {
                               final box = OverflowBox(
                                 alignment: home,
-                                minWidth: full - _orb - kOrbGap,
-                                maxWidth: full - _orb - kOrbGap,
-                                child: SizedBox(height: _orb, child: widget.compactAbove),
+                                minWidth: full - _miniRow - kOrbGap,
+                                maxWidth: full - _miniRow - kOrbGap,
+                                child: SizedBox(height: _miniRow, child: widget.compactAbove),
                               );
                               return k < .98 ? ClipRect(child: box) : box;
                             }),
                           ),
                         ),
-                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(tabsW, 1 - t * 1.6, inner, al: al, contentAl: k > 0 ? home : anchor)),
+                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(tabsW, 1 - t * 1.6, inner, al: al, contentAl: k > 0 ? home : anchor, height: rowH)),
                       if (t > .02 || widget.searchMode) Positioned.fill(key: const ValueKey('search'), child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
                       // وهو متلم: لمسة على دايرة «الرئيسية» تفتح الشريط تاني
                       if (k > .02)
@@ -678,7 +680,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                                 HapticFeedback.selectionClick();
                                 widget.onExpand?.call();
                               },
-                              child: const SizedBox(width: _orb, height: _orb),
+                              child: const SizedBox(width: _miniRow, height: _miniRow),
                             ),
                           ),
                         ),
@@ -701,7 +703,13 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                     child: SizedBox(
                       width: _orb,
                       height: _orb,
-                      child: glassBox(
+                      child: AnimatedBuilder(
+                        animation: _k,
+                        builder: (context, child) {
+                          final d = ui.lerpDouble(_orb, _miniRow, _k.value)!;
+                          return Center(child: SizedBox(width: d, height: d, child: child));
+                        },
+                        child: glassBox(
                         circle: true,
                         glow: true,
                         child: Center(
@@ -713,6 +721,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                                 : KeyedSubtree(key: const ValueKey('s'), child: IconTheme(data: IconThemeData(color: c.accent, size: 25), child: widget.actionIcon!)),
                           ),
                         ),
+                      ),
                       ),
                     ),
                   ),
@@ -729,12 +738,13 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
 /// حدود كبسولة التبويبات أفقيًا (يمين الشاشة في العربي) حسب درجة اللمّ [k] (٠ مفتوح … ١ متلم)؛ الثلج بيستخدمها عشان يعرف فين السند.
 (double, double) dockTabsSpan(double width, double k) {
   final full = width - 2 * kDockInset - (_orb + kOrbGap);
-  final w = full + (_orb - full) * k;
+  final w = full + (_miniRow - full) * k;
   return (width - kDockInset - w, width - kDockInset);
 }
 
 /// ارتفاع صف الشريط وقطر الزرار الزجاجي، والمسافة بينهم (الثلج بيحتاجهم عشان يظبط مكانه).
 const _orb = 64.0;
+const _miniRow = 56.0; // قطر الدوائر وهي متلمّة (Opentune MINI_ROW)
 const kOrbGap = 10.0;
 
 /// المساحة اللي الشريط السفلي بياخدها من تحت المحتوى: الصفحات بتزودها على آخر السكرول
