@@ -258,6 +258,49 @@ class ScreenHeader extends StatelessWidget {
   }
 }
 
+/// لوح زجاج مغبّش بشكل كبسولة بنفس تصميم الشريط السفلي (المشغّل بيستخدمه).
+class DockGlass extends StatelessWidget {
+  const DockGlass({super.key, required this.child, this.radius = 32, this.glow = false});
+  final Widget child;
+  final double radius;
+  final bool glow;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final base = c.isDark ? const Color(0xFF1B1915) : c.card;
+    final glass = Color.lerp(base, c.accent, c.isDark ? .1 : .06)!;
+    final rim = Colors.white.withValues(alpha: c.isDark ? .16 : .9);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? .45 : .12), blurRadius: 26, offset: const Offset(0, 10)),
+          if (glow) BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .4 : .3), blurRadius: 18, spreadRadius: 1),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [glass.withValues(alpha: c.isDark ? .5 : .62), glass.withValues(alpha: c.isDark ? .38 : .46)],
+              ),
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: rim, width: 1.2),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// تبويب في الشريط السفلي.
 class NavTab {
   final String label;
@@ -295,6 +338,9 @@ class BottomNavBar extends StatefulWidget {
   /// ويدجت فوق التبويبات (شريط المشغّل)؛ بيرجّع [SizedBox.shrink] لما مفيش حاجة.
   final Widget? above;
 
+  /// نسخة المشغّل المدمجة: بتطلع في نص الصف (بين «الرئيسية» والبحث) لما الشريط يتلم.
+  final Widget? compactAbove;
+
   /// الزرار الزجاجي المنفصل جنب الشريط (البحث): أيقونته وإجراؤه واسمه (للقراءة بالصوت). من غيرهم مابيظهرش.
   final Widget? actionIcon;
   final VoidCallback? onAction;
@@ -321,6 +367,7 @@ class BottomNavBar extends StatefulWidget {
     this.onTabLongPress,
     this.onTapAt,
     this.above,
+    this.compactAbove,
     this.actionIcon,
     this.onAction,
     this.actionLabel,
@@ -469,9 +516,9 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: c.isDark ? [const Color(0xFF3A342B), const Color(0xFF2A251E)] : [Colors.white, const Color(0xFFF2ECE0)],
+                              colors: c.isDark ? [const Color(0xFF38322A), const Color(0xFF262119)] : [Colors.white, const Color(0xFFF2ECE0)],
                             ),
-                            border: Border.all(color: c.accent.withValues(alpha: .4)),
+                            border: Border.all(color: c.isDark ? Colors.white.withValues(alpha: .2) : c.accent.withValues(alpha: .4), width: 1.2),
                             boxShadow: [
                               BoxShadow(color: c.accent.withValues(alpha: c.isDark ? .5 : .4), blurRadius: 18, spreadRadius: -3, offset: const Offset(0, 8)),
                               BoxShadow(color: Colors.black.withValues(alpha: .14), blurRadius: 6, offset: const Offset(0, 2)),
@@ -531,13 +578,13 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
     final searching = widget.searchMode;
     // الكبسولة/المربع بيكبروا ويصغروا ناحية الزرار الدايري
     final anchor = rtl ? Alignment.centerLeft : Alignment.centerRight;
-    // وضع القراءة: الكبسولة بتتلم ناحية بداية الصف (اليمين في العربي) فتفضل «الرئيسية» بس
+    // وضع القراءة: الكبسولة بتتلم لدايرة «الرئيسية» ناحية بداية الصف (اليمين في العربي)
     final home = rtl ? Alignment.centerRight : Alignment.centerLeft;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(kDockInset, 0, kDockInset, safe + kDockGap),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        // المشغّل: كبسولة زجاج صغيرة فوق الشريط
+        // المشغّل (فوق الشريط): بيصغر ويخفت وبينزل لنص الصف لما الشريط يتلم
         if (widget.above != null && !searching)
           AnimatedBuilder(
             animation: _k,
@@ -546,23 +593,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
               if (k >= .98) return const SizedBox.shrink();
               return Align(heightFactor: 1 - k, child: Opacity(opacity: (1 - k * 1.6).clamp(0.0, 1.0), child: child));
             },
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: glass.withValues(alpha: c.isDark ? .5 : .66),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: rim, width: 1),
-                    ),
-                    child: widget.above!,
-                  ),
-                ),
-              ),
-            ),
+            child: Padding(padding: const EdgeInsets.only(bottom: 8), child: widget.above!),
           ),
         SizedBox(
           height: _orb,
@@ -586,21 +617,57 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                         ),
                       ),
                     );
-                // عرض خانة «الرئيسية» بالظبط (الإبهام + هوامش الكبسولة) عشان الزرار المتلم يبان كامل وطبيعي
-                final homeW = (full - 12) / n + 12;
                 return AnimatedBuilder(
                   animation: Listenable.merge([_morph, _k]),
                   builder: (context, _) {
                     final t = Curves.easeInOutCubic.transform(_morph.value);
                     final k = _k.value;
                     final span = full - _orb;
-                    final tabsW = ui.lerpDouble(full - span * t, homeW, k)!;
-                    // الكبسولة ملزوقة بناحية «الرئيسية» طول اللمّ (من غير ما تنزلق للنص وترجع)؛ وهي مفتوحة العرض كامل فمفيش فرق
+                    // اللمّ: الكبسولة بتضيق لدايرة «الرئيسية» (٦٤) ملزوقة بيمين الصف؛ التبويبات بتخفت بسرعة قبل ما الدايرة تضيق عليها
+                    final tabsW = ui.lerpDouble(full - span * t, _orb, k)!;
                     final al = k > 0 ? home : anchor;
+                    final homeIcon = (k - .4) * 2.4;
+                    final inner = Stack(children: [
+                      Opacity(opacity: (1 - k * 2.2).clamp(0.0, 1.0), child: IgnorePointer(ignoring: k > .02, child: tabsInner())),
+                      if (k > .3)
+                        Positioned.fill(
+                          child: Align(
+                            alignment: home,
+                            child: SizedBox(
+                              width: _orb,
+                              child: Center(
+                                child: Opacity(
+                                  opacity: homeIcon.clamp(0.0, 1.0),
+                                  child: IconTheme(data: IconThemeData(color: c.isDark ? Colors.white : c.accent, size: 27), child: tabs[0].icon),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ]);
                     return Stack(children: [
-                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(tabsW, 1 - t * 1.6, IgnorePointer(ignoring: k > .02, child: tabsInner()), al: al, contentAl: k > 0 ? home : anchor)),
+                      // المشغّل المدمج: بيطلع في نص الصف بين دايرة «الرئيسية» ودايرة البحث لما الشريط يتلم
+                      if (widget.compactAbove != null && k > .45)
+                        Positioned.fill(
+                          right: rtl ? tabsW + kOrbGap : 0,
+                          left: rtl ? 0 : tabsW + kOrbGap,
+                          child: Opacity(
+                            opacity: ((k - .45) * 2).clamp(0.0, 1.0),
+                            // القص بس وهو بيتحرك (عشان ما يبانش طالع تحت الدايرة)، ولما يستقر بنشيله عشان ظل الزجاج ما يتقطعش
+                            child: Builder(builder: (_) {
+                              final box = OverflowBox(
+                                alignment: home,
+                                minWidth: full - _orb - kOrbGap,
+                                maxWidth: full - _orb - kOrbGap,
+                                child: SizedBox(height: _orb, child: widget.compactAbove),
+                              );
+                              return k < .98 ? ClipRect(child: box) : box;
+                            }),
+                          ),
+                        ),
+                      if (t < .98) Positioned.fill(key: const ValueKey('tabs'), child: morphed(tabsW, 1 - t * 1.6, inner, al: al, contentAl: k > 0 ? home : anchor)),
                       if (t > .02 || widget.searchMode) Positioned.fill(key: const ValueKey('search'), child: morphed(_orb + span * t, (t - .15) * 1.4, searchInner(), glow: true)),
-                      // وهو متلم: لمسة على «الرئيسية» تفتح الشريط تاني
+                      // وهو متلم: لمسة على دايرة «الرئيسية» تفتح الشريط تاني
                       if (k > .02)
                         Positioned.fill(
                           child: Align(
@@ -611,7 +678,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                                 HapticFeedback.selectionClick();
                                 widget.onExpand?.call();
                               },
-                              child: SizedBox(width: homeW, height: _orb),
+                              child: const SizedBox(width: _orb, height: _orb),
                             ),
                           ),
                         ),
@@ -620,26 +687,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                 );
               }),
             ),
-            if (hasAction)
-              AnimatedBuilder(
-                animation: _k,
-                builder: (context, child) {
-                  final k = _k.value;
-                  return IgnorePointer(
-                    ignoring: k > .3,
-                    // من غير قص: القص كان بيقطع وهج الزرار فيطلع مربع
-                    child: SizedBox(
-                      width: (_orb + kOrbGap) * (1 - k),
-                      child: OverflowBox(
-                        alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
-                        minWidth: _orb + kOrbGap,
-                        maxWidth: _orb + kOrbGap,
-                        child: k == 0 ? child : Opacity(opacity: (1 - k * 1.4).clamp(0.0, 1.0), child: child),
-                      ),
-                    ),
-                  );
-                },
-                child: Row(children: [
+            if (hasAction) ...[
               const SizedBox(width: kOrbGap),
               Semantics(
                 button: true,
@@ -670,8 +718,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                   ),
                 ),
               ),
-                ]),
-              ),
+            ],
           ]),
         ),
       ]),
@@ -681,9 +728,8 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
 
 /// حدود كبسولة التبويبات أفقيًا (يمين الشاشة في العربي) حسب درجة اللمّ [k] (٠ مفتوح … ١ متلم)؛ الثلج بيستخدمها عشان يعرف فين السند.
 (double, double) dockTabsSpan(double width, double k) {
-  final full = width - 2 * kDockInset - (_orb + kOrbGap) * (1 - k);
-  final homeW = (full - 12) / 4 + 12;
-  final w = full + (homeW - full) * k;
+  final full = width - 2 * kDockInset - (_orb + kOrbGap);
+  final w = full + (_orb - full) * k;
   return (width - kDockInset - w, width - kDockInset);
 }
 

@@ -1058,6 +1058,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
                 onExpand: () => _settleDock(0),
                 tabs: _tabs,
                 above: DockPlayer(onOpen: () => _open(const RadioOverlay())),
+                compactAbove: DockPlayer(onOpen: () => _open(const RadioOverlay()), compact: true),
                 searchMode: top is SearchOverlay,
                 searchController: _searchCtl,
                 searchFocus: _searchFocus,

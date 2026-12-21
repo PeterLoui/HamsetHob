@@ -555,17 +555,19 @@ class MiniPlayer extends StatelessWidget {
 
 /// شريط المشغّل جوه الشريط السفلي: زرار التشغيل والعنوان، وخط تقدّم رفيع للعظات. بيختفي لما مفيش حاجة شغالة.
 class DockPlayer extends StatelessWidget {
-  const DockPlayer({super.key, required this.onOpen});
+  const DockPlayer({super.key, required this.onOpen, this.compact = false});
   final VoidCallback onOpen;
 
-  /// ارتفاع الشريط لما يكون ظاهر (الشيل بيستخدمه في حساب المساحة).
-  static const height = 58.0;
+  /// النسخة المدمجة: بتظهر في نص صف الشريط لما يتلم (من غير لوح زجاج خاص بيها؛ الشريط بيحطها في مكانها).
+  final bool compact;
+
+  /// ارتفاع المشغّل لما يكون ظاهر (الشيل بيستخدمه في حساب المساحة).
+  static const height = 64.0;
 
   static bool visible(RadioPlayer p) => p.nowPlaying != null && !p.hasPending;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final player = RadioPlayer.instance;
     return ListenableBuilder(
       listenable: player,
@@ -576,57 +578,116 @@ class DockPlayer extends StatelessWidget {
         final progress = !player.live && total > 0
             ? (player.position.inMilliseconds / total).clamp(0.0, 1.0)
             : null;
-        return DockPlayerBar(
-          title: now.title,
-          subtitle: player.subtitle,
-          progress: progress,
-          sleep: player.sleepOn,
-          leading: const PlayButton(size: 40),
-          onOpen: onOpen,
+        return DockGlass(
+          child: SizedBox(
+            height: height,
+            child: DockPlayerBar(
+              title: now.title,
+              subtitle: player.subtitle,
+              progress: progress,
+              sleep: player.sleepOn,
+              playing: player.isPlaying,
+              loading: player.isBuffering || player.loadingId != null,
+              live: player.live,
+              onToggle: player.toggle,
+              onNext: player.live ? null : player.next,
+              onOpen: onOpen,
+              compact: compact,
+            ),
+          ),
         );
       },
     );
   }
 }
 
-/// شكل شريط المشغّل (منفصل عن المشغّل نفسه عشان المعاينة والاختبار).
+/// شكل شريط المشغّل (منفصل عن المشغّل نفسه عشان المعاينة والاختبار):
+/// مربع الغلاف، العنوان والمذيع، زرار تشغيل بحلقة تقدّم حواليه، وزرار التالي.
 class DockPlayerBar extends StatelessWidget {
-  const DockPlayerBar({super.key, required this.title, required this.subtitle, this.progress, this.sleep = false, required this.leading, required this.onOpen});
+  const DockPlayerBar({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.progress,
+    this.sleep = false,
+    this.playing = true,
+    this.loading = false,
+    this.live = false,
+    required this.onToggle,
+    this.onNext,
+    required this.onOpen,
+    this.compact = false,
+  });
   final String title, subtitle;
   final double? progress;
-  final bool sleep;
-  final Widget leading;
-  final VoidCallback onOpen;
+  final bool sleep, playing, loading, live, compact;
+  final VoidCallback onToggle, onOpen;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final art = compact ? 40.0 : 46.0;
+    final ring = compact ? 40.0 : 44.0;
     return InkWell(
+      borderRadius: BorderRadius.circular(32),
       onTap: onOpen,
-      child: Container(
-        height: DockPlayer.height,
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.hairline))),
-        child: Stack(children: [
-          Row(children: [
-            leading,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.text)),
-                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.textSoft)),
-              ]),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(compact ? 10 : 14, 0, compact ? 6 : 10, 0),
+        child: Row(children: [
+          // غلاف: مربع بحواف مدورة بلون الثيم
+          Container(
+            width: art,
+            height: art,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [c.accent, Color.lerp(c.accent, Colors.black, .45)!]),
+              boxShadow: [BoxShadow(color: c.accent.withValues(alpha: .35), blurRadius: 10, offset: const Offset(0, 3))],
             ),
-            if (sleep) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Icon(Icons.bedtime_outlined, size: 18, color: c.textFaint)),
-            Icon(Icons.keyboard_arrow_up, size: 22, color: c.textFaint),
-          ]),
-          if (progress != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: LinearProgressIndicator(value: progress, minHeight: 2, color: c.accent, backgroundColor: Colors.transparent),
+            child: Icon(live ? Icons.sensors : Icons.headphones_rounded, size: art * .5, color: Colors.white),
+          ),
+          SizedBox(width: compact ? 10 : 12),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 13 : 14, fontWeight: FontWeight.w700, color: c.text)),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.textSoft)),
+            ]),
+          ),
+          if (sleep && !compact) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.bedtime_outlined, size: 17, color: c.textFaint)),
+          // زرار التشغيل/الإيقاف بحلقة تقدّم
+          Semantics(
+            button: true,
+            label: playing ? 'إيقاف مؤقت' : 'تشغيل',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onToggle,
+              child: SizedBox(
+                width: ring,
+                height: ring,
+                child: Stack(alignment: Alignment.center, children: [
+                  SizedBox(
+                    width: ring - 4,
+                    height: ring - 4,
+                    child: CircularProgressIndicator(
+                      value: loading ? null : (progress ?? 1.0),
+                      strokeWidth: 2.6,
+                      color: progress == null && !loading ? c.accent.withValues(alpha: .35) : c.accent,
+                      backgroundColor: c.hairline,
+                    ),
+                  ),
+                  Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: ring * .52, color: c.text),
+                ]),
+              ),
             ),
+          ),
+          if (onNext != null)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onNext,
+              child: SizedBox(width: compact ? 34 : 40, height: ring, child: Icon(Icons.skip_next_rounded, size: compact ? 24 : 27, color: c.text)),
+            )
+          else
+            SizedBox(width: compact ? 6 : 8),
         ]),
       ),
     );
