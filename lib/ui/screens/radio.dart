@@ -579,6 +579,7 @@ class DockPlayer extends StatelessWidget {
             ? (player.position.inMilliseconds / total).clamp(0.0, 1.0)
             : null;
         return DockGlass(
+          tint: .14,
           child: SizedBox(
             height: height,
             child: DockPlayerBar(

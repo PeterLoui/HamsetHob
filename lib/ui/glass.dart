@@ -260,7 +260,10 @@ class ScreenHeader extends StatelessWidget {
 
 /// لوح زجاج مغبّش بشكل كبسولة بنفس تصميم الشريط السفلي (المشغّل بيستخدمه).
 class DockGlass extends StatelessWidget {
-  const DockGlass({super.key, required this.child, this.radius = 32, this.glow = false});
+  const DockGlass({super.key, required this.child, this.radius = 32, this.glow = false, this.tint = 0});
+
+  /// قد إيه نصبغ الزجاج بلون الثيم (المشغّل بيصبغه زي Opentune بلون غلافه).
+  final double tint;
   final Widget child;
   final double radius;
   final bool glow;
@@ -269,7 +272,7 @@ class DockGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final base = c.isDark ? const Color(0xFF1B1915) : c.card;
-    final glass = Color.lerp(base, c.accent, c.isDark ? .1 : .06)!;
+    final glass = Color.lerp(base, c.accent, (c.isDark ? .1 : .06) + tint)!;
     final rim = Colors.white.withValues(alpha: c.isDark ? .16 : .9);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -510,9 +513,16 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                       offset: Offset(dx, 0),
                       child: Stack(clipBehavior: Clip.none, children: [
                     // الإبهام الزجاجي: بيتحرك بين الأيقونات ومعاه وهج تحته
-                    Positioned(
-                      left: (rtl ? (n - 1 - pos) : pos) * cell + 2,
-                      width: cell - 4,
+                    // العدسة بتتمطّط ورا اتجاه حركتها (زي Opentune) وترجع لحجمها لما توصل
+                    Builder(builder: (_) {
+                      final gap = (_ola.target - pos).abs().clamp(0.0, 2.0);
+                      final e = gap * .32;
+                      final fwd = _ola.target >= pos;
+                      final s0 = fwd ? pos - e : pos;
+                      final e0 = fwd ? pos + 1 : pos + 1 + e;
+                      return Positioned(
+                      left: (rtl ? n - e0 : s0) * cell + 2,
+                      width: (e0 - s0) * cell - 4,
                       top: 0,
                       bottom: 0,
                       child: IgnorePointer(
@@ -535,7 +545,8 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                         ),
                         ),
                       ),
-                    ),
+                    );
+                    }),
                     Row(children: [
                       for (var i = 0; i < n; i++)
                         Expanded(
