@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter;
 
@@ -393,6 +394,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
 
   // الإبهام الزجاجي بيتحرك بـ Ola: لو ضغطت تبويب تاني وسط الحركة بيكمل بسلاسة من غير ارتداد.
   late final Ola _ola = Ola(widget.selectedIndex.toDouble());
+  late double _from = widget.selectedIndex.toDouble();
   late final ValueNotifier<double> _pos = ValueNotifier(widget.selectedIndex.toDouble());
   late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
     ..addListener(() {
@@ -410,6 +412,7 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
     super.didUpdateWidget(old);
     if (old.searchMode != widget.searchMode) widget.searchMode ? _morph.forward() : _morph.reverse();
     if (old.selectedIndex != widget.selectedIndex) {
+      _from = _pos.value;
       _ola.set(widget.selectedIndex.toDouble());
       _clock.forward(from: 0);
     }
@@ -513,13 +516,14 @@ class _BottomNavBarState extends State<BottomNavBar> with TickerProviderStateMix
                       offset: Offset(dx, 0),
                       child: Stack(clipBehavior: Clip.none, children: [
                     // الإبهام الزجاجي: بيتحرك بين الأيقونات ومعاه وهج تحته
-                    // العدسة بتتمطّط ورا اتجاه حركتها (زي Opentune) وترجع لحجمها لما توصل
+                    // العدسة بتتمطّط: الحافة الأمامية بتسبق والخلفية بتلحق (زي Opentune) وبعدين الاتنين بيتقابلوا في التبويب
                     Builder(builder: (_) {
-                      final gap = (_ola.target - pos).abs().clamp(0.0, 2.0);
-                      final e = gap * .32;
-                      final fwd = _ola.target >= pos;
-                      final s0 = fwd ? pos - e : pos;
-                      final e0 = fwd ? pos + 1 : pos + 1 + e;
+                      final d = _ola.target - _from;
+                      final pr = d == 0 ? 1.0 : ((pos - _from) / d).clamp(0.0, 1.0);
+                      final lead = _from + d * (1 - math.pow(1 - pr, 1.8));
+                      final trail = _from + d * math.pow(pr, 1.8);
+                      final s0 = math.min(lead, trail);
+                      final e0 = math.max(lead, trail) + 1;
                       return Positioned(
                       left: (rtl ? n - e0 : s0) * cell + 2,
                       width: (e0 - s0) * cell - 4,
