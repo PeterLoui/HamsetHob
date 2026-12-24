@@ -6,6 +6,7 @@ import '../../data/bible.dart';
 import '../../data/journal.dart';
 import '../../data/store.dart';
 import '../glass.dart';
+import '../living_tree.dart';
 import '../theme.dart';
 
 String yearSummaryText(YearStats s) {
@@ -54,6 +55,19 @@ class YearSummaryScreen extends StatelessWidget {
             child: Text('الملخص بيتبني من قراءتك ويومياتك من دلوقتي. افتح أي إصحاح واكتب تأملك وارجع تشوفه هنا.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.7, color: c.textFaint)),
           )
         else ...[
+          // الشجرة الحية: كل يوم قريت فيه بيزوّد ورق، والغياب بيصفّر الورق القديم بس (من غير لوم)
+          GlassPanel(
+            radius: 22,
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
+            child: Column(children: [
+              LivingTree(days: {for (final e in ReadingLog.instance.days.entries) e.key: e.value.length}, height: 270),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: Text('كل يوم بتقرأ فيه بيزوّد ورق على شجرتك. لو غبت، الورق القديم بس بيصفرّ بهدوء.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.6, color: c.textFaint)),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
           GridView.count(
             crossAxisCount: 2,
             mainAxisSpacing: 12,
