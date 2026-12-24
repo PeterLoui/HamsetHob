@@ -11,6 +11,7 @@ import '../../data/katameros.dart';
 import '../../data/meditations.dart';
 import '../../core/season.dart';
 import '../../data/demiana.dart';
+import '../../data/follow_verse.dart';
 import '../../data/memory.dart';
 import '../saint_ink.dart';
 import '../saint_photo.dart';
@@ -22,6 +23,7 @@ import '../../data/tasbeha.dart';
 import '../../native/calendar_widget.dart';
 import '../../share/verse_image.dart';
 import '../fluid_light.dart';
+import '../verse_map.dart';
 import '../glass.dart';
 import '../icons.dart';
 import '../snow.dart';
@@ -395,6 +397,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _SayingCard(saying: _saying!, onNext: () => _loadSaying(next: true)),
         ],
         const SizedBox(height: 14),
+        _FollowVerseCard(onOpenChapter: widget.onOpenChapter),
         Builder(builder: (context) {
           // كمّل من حيث وقفت: آخر إصحاح فتحته في الكتاب المقدس
           final last = BibleMarks.instance.lastRead;
@@ -852,10 +855,13 @@ class _NowPlayingCard extends StatelessWidget {
 
 /// أزرار الآية: حفظ في المفضلة ومشاركة كصورة.
 class VerseActions extends StatelessWidget {
-  const VerseActions({super.key, required this.ref, required this.text, this.showCopy = false, this.spread = false});
+  const VerseActions({super.key, required this.ref, required this.text, this.showCopy = false, this.spread = false, this.showMap = false});
   final VerseRef ref;
   final String text;
   final bool showCopy;
+
+  /// زرار «خريطة الآية» (الروابط بين آياتك وتأملاتك).
+  final bool showMap;
 
   /// بيوزّع الأزرار بالتساوي على عرض المكان (لوحة أدوات الآية)، بدل ما يتلموا في الطرف.
   final bool spread;
@@ -902,6 +908,12 @@ class VerseActions extends StatelessWidget {
             onTap: () => VerseImage.share(context, ref, text),
             tooltip: 'مشاركة كصورة',
           ),
+          if (showMap)
+            RoundAction(
+              icon: Icon(Icons.hub_outlined, color: c.textFaint, size: 18),
+              onTap: () => showVerseMap(context, ref, text),
+              tooltip: 'خريطة الآية',
+            ),
           if (showCopy)
             RoundAction(
               icon: Icon(Icons.copy, color: c.text, size: 18),
@@ -1049,6 +1061,46 @@ class _TonightTasbehaState extends State<_TonightTasbeha> {
               Text('ابدأ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: c.accent)),
               Icon(Icons.chevron_left, color: c.accent, size: 20),
             ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+/// «آية تتبعك»: من آياتك المحفوظة، بتتغير حسب وقت اليوم (كلمات مفتاحية في نص الآية نفسها، مفيش نص مؤلَّف).
+class _FollowVerseCard extends StatelessWidget {
+  const _FollowVerseCard({required this.onOpenChapter});
+  final ValueChanged<VerseRef> onOpenChapter;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: Listenable.merge([Favorites.instance, MemoryStore.instance ?? ChangeNotifier()]),
+      builder: (context, _) {
+        final f = followVerseNow();
+        if (f == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: GestureDetector(
+            onTap: () => onOpenChapter(f.ref),
+            child: GlassPanel(
+              radius: 18,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.auto_awesome, size: 15, color: c.accent),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(f.reason, style: TextStyle(fontSize: 12, color: c.textFaint))),
+                ]),
+                const SizedBox(height: 6),
+                Text(f.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: context.scripture(size: 18).copyWith(height: 1.7)),
+                const SizedBox(height: 4),
+                Text(f.ref.label, style: TextStyle(fontSize: 13, color: c.accent)),
+              ]),
+            ),
           ),
         );
       },

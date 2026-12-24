@@ -15,6 +15,7 @@ import '../native/native_bridge.dart';
 import '../audio/radio_player.dart';
 import 'glass.dart';
 import 'icons.dart';
+import 'screens/easy_mode.dart';
 import 'screens/bible.dart';
 import 'screens/books.dart';
 import '../data/books.dart';
@@ -173,6 +174,10 @@ class CalendarOverlay extends SubScreen {
 
 class JournalOverlay extends SubScreen {
   const JournalOverlay();
+}
+
+class EasyOverlay extends SubScreen {
+  const EasyOverlay();
 }
 
 class YearSummaryOverlay extends SubScreen {
@@ -775,6 +780,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
             onOpenFavorites: () => _open(const FavoritesOverlay()),
             onOpenJournal: () => _open(const JournalOverlay()),
             onOpenSummary: () => _open(const YearSummaryOverlay()),
+            onOpenEasy: () => _open(const EasyOverlay()),
             onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
             onSettingsChanged: () {
               widget.onThemeChanged();
@@ -784,6 +790,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
         CalendarOverlay() => CalendarScreen(today: _today, onBack: _back),
         JournalOverlay() => JournalScreen(onBack: _back, onOpenRef: (r) => _open(ChapterOverlay(r))),
         YearSummaryOverlay() => YearSummaryScreen(onBack: _back),
+        EasyOverlay() => EasyScreen(
+            onBack: _back,
+            onReadings: () => _go(2),
+            onPrayers: () => _open(const PrayersOverlay()),
+            onTasbeha: () => _open(const TasbehaOverlay()),
+            onRadio: () => _open(const RadioOverlay()),
+            onVerse: (r) => _open(ChapterOverlay(r)),
+          ),
         NeedsOverlay() => NeedsScreen(onBack: _back, onOpen: (n) => _open(NeedOverlay(n))),
         NeedOverlay(:final need) => NeedScreen(
             need: need,

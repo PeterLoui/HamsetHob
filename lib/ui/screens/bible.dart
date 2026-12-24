@@ -519,7 +519,7 @@ class _VerseToolsState extends State<_VerseTools> {
           ),
         ),
       ),
-      Expanded(child: VerseActions(ref: widget.ref, text: widget.text, showCopy: true, spread: true)),
+      Expanded(child: VerseActions(ref: widget.ref, text: widget.text, showCopy: true, showMap: true, spread: true)),
     ]);
 
     final colors = Row(key: const ValueKey('colors'), children: [

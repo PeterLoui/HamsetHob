@@ -24,10 +24,10 @@ import 'home.dart' show VerseActions;
 
 /// المزيد: المفضلة والإعدادات وتحميل الكتاب المقدس.
 class MoreScreen extends StatefulWidget {
-  const MoreScreen({super.key, required this.onOpenFavorites, required this.onOpenJournal, required this.onOpenSummary, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro, this.onBack});
+  const MoreScreen({super.key, required this.onOpenFavorites, required this.onOpenJournal, required this.onOpenSummary, required this.onOpenEasy, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro, this.onBack});
   final VoidCallback? onBack;
   final VoidCallback onOpenIntro;
-  final VoidCallback onOpenFavorites, onOpenJournal, onOpenSummary;
+  final VoidCallback onOpenFavorites, onOpenJournal, onOpenSummary, onOpenEasy;
   final VoidCallback onOpenReadingPlans;
   final VoidCallback onSettingsChanged;
 
@@ -172,6 +172,7 @@ class _MoreScreenState extends State<MoreScreen> {
             _item('يومياتي', '${ar(Journal.instance.items.length)} تأمل · على جهازك بس', widget.onOpenJournal),
             _item('سنتك مع الكتاب', 'ملخص قراءتك ويومياتك', widget.onOpenSummary),
             _item('خطط قراءة الكتاب', 'اقرأ الكتاب بترتيب وتابع تقدّمك', widget.onOpenReadingPlans),
+            _item('وضع الراحة', 'أزرار كبيرة وخط كبير لأهم الحاجات', widget.onOpenEasy),
             _item('جولة تعريفية', 'اعرف إزاي تستخدم التطبيق', widget.onOpenIntro),
           ]),
           _label('المظهر'),

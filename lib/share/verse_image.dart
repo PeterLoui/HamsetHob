@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/bible.dart';
 import '../ui/theme.dart';
+import 'verse_card.dart';
 
 /// مشاركة الآية كصورة بتصميم المخطوطة، أو نسخها نصاً.
 class VerseImage {
@@ -22,7 +23,11 @@ class VerseImage {
   static Future<void> share(BuildContext context, VerseRef ref, String text) => shareQuote(context, text, ref.label);
 
   /// بطاقة صورة لأي اقتباس (آية، قول أب…): [label] بيظهر تحت النص (المرجع أو اسم القائل).
-  static Future<void> shareQuote(BuildContext context, String text, String label) async {
+  /// بتفتح استوديو البطاقة عشان المستخدم يختار الخامة (مخطوطة/بردي/زجاج/خشب) قبل المشاركة.
+  static Future<void> shareQuote(BuildContext context, String text, String label) => showVerseCardStudio(context, text: text, label: label);
+
+  /// الرسم القديم (خامة المخطوطة) من غير واجهة؛ لسه موجود للمشاركة المباشرة لو احتجناها.
+  static Future<void> shareQuoteDirect(BuildContext context, String text, String label) async {
     final colors = context.colors;
     await GoogleFonts.pendingFonts([GoogleFonts.amiri()]);
     final png = await _render(label, text, colors);
