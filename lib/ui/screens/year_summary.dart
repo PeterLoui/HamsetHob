@@ -7,6 +7,7 @@ import '../../data/journal.dart';
 import '../../data/store.dart';
 import '../glass.dart';
 import '../living_tree.dart';
+import '../season_theme.dart';
 import '../theme.dart';
 
 String yearSummaryText(YearStats s) {
@@ -60,7 +61,7 @@ class YearSummaryScreen extends StatelessWidget {
             radius: 22,
             padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
             child: Column(children: [
-              LivingTree(days: {for (final e in ReadingLog.instance.days.entries) e.key: e.value.length}, height: 270),
+              LivingTree(days: {for (final e in ReadingLog.instance.days.entries) e.key: e.value.length}, height: 270, fresh: seasonLookOn(DateTime.now()).leaves),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                 child: Text('كل يوم بتقرأ فيه بيزوّد ورق على شجرتك. لو غبت، الورق القديم بس بيصفرّ بهدوء.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.6, color: c.textFaint)),

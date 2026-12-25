@@ -11,6 +11,7 @@ import 'data/prayers.dart' show stations;
 import 'data/sermon_downloads.dart';
 import 'data/store.dart';
 import 'native/native_bridge.dart';
+import 'ui/season_theme.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 
@@ -84,7 +85,7 @@ class _HamsetAppState extends State<HamsetApp> with WidgetsBindingObserver {
       ThemeChoice.dark => true,
       ThemeChoice.system => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark,
     };
-    final colors = AppColors.of(dark);
+    final colors = seasonalFor(AppColors.of(dark), DateTime.now(), customAccent: !dark && settings.lightAccent > 0);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(

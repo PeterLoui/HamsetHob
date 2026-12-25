@@ -15,6 +15,8 @@ import '../native/native_bridge.dart';
 import '../audio/radio_player.dart';
 import 'glass.dart';
 import 'icons.dart';
+import 'season_theme.dart';
+import 'screens/who_said.dart';
 import 'screens/easy_mode.dart';
 import 'screens/bible.dart';
 import 'screens/books.dart';
@@ -178,6 +180,10 @@ class JournalOverlay extends SubScreen {
 
 class EasyOverlay extends SubScreen {
   const EasyOverlay();
+}
+
+class WhoSaidOverlay extends SubScreen {
+  const WhoSaidOverlay();
 }
 
 class YearSummaryOverlay extends SubScreen {
@@ -700,6 +706,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
             onOpenMemory: () => _open(const MemoryOverlay()),
             onOpenSearch: _openSearch,
             onOpenNeeds: () => _open(const NeedsOverlay()),
+            onOpenWho: () => _open(const WhoSaidOverlay()),
           ),
         1 => BibleScreen(onOpenChapter: (r) => _open(ChapterOverlay(r))),
         2 => KeepAwake(active: _tab == 2 && _overlays.isEmpty, child: ReadingsScreen(today: _today, onOpenSynaxarium: (d) => _open(SynaxariumOverlay(d)))),
@@ -790,6 +797,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
         CalendarOverlay() => CalendarScreen(today: _today, onBack: _back),
         JournalOverlay() => JournalScreen(onBack: _back, onOpenRef: (r) => _open(ChapterOverlay(r))),
         YearSummaryOverlay() => YearSummaryScreen(onBack: _back),
+        WhoSaidOverlay() => WhoSaidScreen(onBack: _back, onOpenChapter: (r) => _open(ChapterOverlay(r))),
         EasyOverlay() => EasyScreen(
             onBack: _back,
             onReadings: () => _go(2),
@@ -923,6 +931,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
           onOpen: (r) => _open(ChapterOverlay(r)),
           child: Stack(children: [
           const Positioned.fill(child: Wallpaper()),
+          const Positioned.fill(child: SeasonSky()),
           Positioned.fill(
             // المحتوى بيبدأ تحت منطقة التلاشي، فالتغبيش يلمس بس اللي بيطلع لفوق وأنت بتعمل سكرول
             // قرص بإصبعين يكبّر ويصغّر خط القراءة في كل الشاشات

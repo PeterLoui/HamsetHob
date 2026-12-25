@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/season.dart';
 import 'theme.dart';
 
 /// «شكل الموسم»: درجات لونية خفيفة بتتغير مع الفترة الكنسية. اختيار تصميم مش قاعدة طقسية.
@@ -56,4 +57,43 @@ AppColors seasonal(AppColors base, SeasonLook look) {
     uiFont: base.uiFont,
     headingFont: base.headingFont,
   );
+}
+
+/// الموسم الحالي (تلقائي): صوم الميلاد وأيام العيد، الصوم الكبير والبصخة، والقيامة لحد العنصرة (٥٠ يوم).
+SeasonLook seasonLookOn(DateTime date) {
+  final lent = LentSeason.of(date);
+  if (lent.inLent) return SeasonLook.lent;
+  if (lent.offset >= 0 && lent.offset <= 49) return SeasonLook.resurrection;
+  if (NativitySeason.of(date).active) return SeasonLook.nativity;
+  return SeasonLook.ordinary;
+}
+
+/// ألوان اليوم: لو المستخدم اختار لون تظليل خاص (فاتح)، بنسيب لونه وناخد بس لمسة الكروت.
+AppColors seasonalFor(AppColors base, DateTime date, {bool customAccent = false}) {
+  final look = seasonLookOn(date);
+  final out = seasonal(base, look);
+  if (!customAccent || identical(out, base)) return out;
+  return AppColors(
+    isDark: out.isDark, surface: out.surface, card: out.card, navBar: out.navBar, hairline: base.hairline,
+    text: out.text, textSoft: out.textSoft, textFaint: out.textFaint, accent: base.accent, onAccent: base.onAccent,
+    fast: out.fast, saint: out.saint, chip: out.chip, uiFont: out.uiFont, headingFont: out.headingFont,
+  );
+}
+
+/// تدرّج السما خلف المحتوى؛ بيظهر من فوق ويتلاشى (من غير ما يمسك لمسات).
+class SeasonSky extends StatelessWidget {
+  const SeasonSky({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final look = seasonLookOn(DateTime.now());
+    if (look == SeasonLook.ordinary) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: look.sky(c.isDark))),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
 }

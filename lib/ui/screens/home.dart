@@ -56,6 +56,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenCalendar,
     required this.onOpenJournal,
     required this.onOpenNeeds,
+    required this.onOpenWho,
   });
 
   final DateTime today;
@@ -67,7 +68,7 @@ class HomeScreen extends StatefulWidget {
   /// زرار تسبحة الليلة/المناسبة: بيفتح القارئ على أول لحن في اليوم.
   final void Function(TasbehaBook book, TasbehaDay day) onOpenTonight;
   final ValueChanged<DailyVerse> onVerseLoaded;
-  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar, onOpenJournal;
+  final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar, onOpenJournal, onOpenWho;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -412,6 +413,8 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => widget.onOpenChapter(VerseRef(last.book, last.chapter, 0)),
           );
         }),
+        if (ReadingLog.instance.days.isNotEmpty)
+          _PageRow(icon: AppIcon.bible, title: 'الآية دي من أي سفر؟', subtitle: '٣ أسئلة سريعة من إصحاحات قريتها', onTap: widget.onOpenWho),
         _PageRow(icon: AppIcon.prayer, title: 'أنا محتاج…', subtitle: 'قلقان؟ حزين؟ شاكر؟ اختار حالتك وهنطلّعلك كلمة وصلاة', onTap: widget.onOpenNeeds),
         ListenableBuilder(
           listenable: MemoryStore.instance ?? ChangeNotifier(),
