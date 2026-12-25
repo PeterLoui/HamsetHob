@@ -8,13 +8,16 @@ import 'theme.dart';
 /// لو غبت، الورق القديم بس بيصفرّ بهدوء (من غير لوم ولا عدّاد سلسلة أيام).
 /// الأيام والإصحاحات جاية من سجل القراءة المحلي؛ الرسم كله ثابت وبيتحسب من غير أي بيانات تانية.
 class LivingTree extends StatefulWidget {
-  const LivingTree({super.key, required this.days, this.height = 280, this.now, this.animate = true});
+  const LivingTree({super.key, required this.days, this.height = 280, this.now, this.animate = true, this.fresh});
 
   /// يوم (yyyy-MM-dd) ← عدد الإصحاحات اللي اتقريت فيه.
   final Map<String, int> days;
   final double height;
   final DateTime? now;
   final bool animate;
+
+  /// لونا الورق الجديد (بيتغيروا مع الموسم الكنسي)؛ الافتراضي أخضر.
+  final (Color, Color)? fresh;
 
   @override
   State<LivingTree> createState() => _LivingTreeState();
@@ -45,7 +48,7 @@ class _LivingTreeState extends State<LivingTree> with SingleTickerProviderStateM
         child: AnimatedBuilder(
           animation: _sway,
           builder: (_, __) => CustomPaint(
-            painter: _TreePainter(days: widget.days, dark: c.isDark, now: widget.now ?? DateTime.now(), phase: _sway.value, accent: c.accent),
+            painter: _TreePainter(fresh: widget.fresh, days: widget.days, dark: c.isDark, now: widget.now ?? DateTime.now(), phase: _sway.value, accent: c.accent),
           ),
         ),
       ),
@@ -61,7 +64,8 @@ class _Seg {
 }
 
 class _TreePainter extends CustomPainter {
-  _TreePainter({required this.days, required this.dark, required this.now, required this.phase, required this.accent});
+  _TreePainter({this.fresh, required this.days, required this.dark, required this.now, required this.phase, required this.accent});
+  final (Color, Color)? fresh;
   final Map<String, int> days;
   final bool dark;
   final DateTime now;
@@ -139,7 +143,7 @@ class _TreePainter extends CustomPainter {
     final today = DateTime(now.year, now.month, now.day);
     Color leafColor(int age, int i) {
       final t = rnd2(i);
-      if (age <= 7) return Color.lerp(const Color(0xFF5E9E4D), const Color(0xFF8CC063), t)!;
+      if (age <= 7) return Color.lerp(fresh?.$1 ?? const Color(0xFF5E9E4D), fresh?.$2 ?? const Color(0xFF8CC063), t)!;
       if (age <= 30) return Color.lerp(const Color(0xFF8FB54F), const Color(0xFFB7BF4A), t)!;
       if (age <= 90) return Color.lerp(const Color(0xFFD1A63F), const Color(0xFFD98A3A), t)!;
       return Color.lerp(const Color(0xFFC77D3A), const Color(0xFFA9602F), t)!;
