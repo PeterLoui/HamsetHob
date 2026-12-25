@@ -360,18 +360,21 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Text(v.text, style: context.scripture(size: 23).copyWith(height: 1.75)),
           ),
           const SizedBox(height: 6),
+          // المرجع في سطر لوحده عشان اسم السفر ما يتقصش، والأزرار في سطر تحته
           Row(children: [
-            Text(v.ref.label, style: TextStyle(fontSize: 14, color: c.accent)),
-            const Spacer(),
+            Expanded(child: Text(v.ref.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.accent))),
             InkWell(
               onTap: () => widget.onOpenChapter(v.ref),
               borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Text('النص كاملاً', style: TextStyle(fontSize: 13, color: c.textSoft)),
               ),
             ),
+          ]),
+          Row(children: [
             VerseActions(ref: v.ref, text: v.text),
+            const Spacer(),
             RoundAction(
               icon: Icon(Icons.refresh, color: c.textFaint, size: 20),
               onTap: () => _loadVerse(forceNew: true),
