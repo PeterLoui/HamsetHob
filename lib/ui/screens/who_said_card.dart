@@ -177,7 +177,7 @@ class _WhoSaidCardState extends State<WhoSaidCard> {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Row(children: [
-        SizedBox(width: 92, height: 92, child: ok ? const CelebrationCross(size: 92) : const GripHand(size: 92)),
+        SizedBox(width: ok ? 92 : 115, height: 92, child: ok ? const CelebrationCross(size: 92) : const GripHand(size: 92)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
