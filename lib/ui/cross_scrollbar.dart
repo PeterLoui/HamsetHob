@@ -25,7 +25,7 @@ enum CrossStyle {
 /// شريط تمرير سريع على يمين الشاشة بصليب قبطي صغير كإبهام: بيظهر وقت السكرول بس ويختفي بعدها.
 /// السحب على الصليب بيطلع/ينزّل بسرعة في الصفحات الطويلة. بيشتغل مع أي صفحة قابلة للتمرير رأسيًا من غير ما تحتاج متحكم.
 class CrossScrollbar extends StatefulWidget {
-  const CrossScrollbar({super.key, required this.child, this.resetKey, this.topInset = 90, this.bottomInset = 110, this.minPages = 1.15, this.style = CrossStyle.pillBeads});
+  const CrossScrollbar({super.key, required this.child, this.resetKey, this.topInset = 90, this.bottomInset = 110, this.minPages = 1.6, this.enabled = true, this.style = CrossStyle.pillBeads});
   final Widget child;
 
   /// لما يتغير (فتحنا شاشة تانية)، الشريط بيختفي.
@@ -36,6 +36,9 @@ class CrossScrollbar extends StatefulWidget {
 
   /// الشريط بيظهر بس لو طول المحتوى أكتر من كذا شاشة.
   final double minPages;
+
+  /// لو false الشريط مايظهرش خالص (مثلًا في الرئيسية).
+  final bool enabled;
   final CrossStyle style;
 
   @override
@@ -51,7 +54,7 @@ class _CrossScrollbarState extends State<CrossScrollbar> {
   @override
   void didUpdateWidget(CrossScrollbar old) {
     super.didUpdateWidget(old);
-    if (old.resetKey != widget.resetKey) {
+    if (old.resetKey != widget.resetKey || old.enabled != widget.enabled) {
       _pos = null;
       _setShown(false);
     }
@@ -78,7 +81,7 @@ class _CrossScrollbarState extends State<CrossScrollbar> {
 
   bool _onScroll(ScrollNotification n) {
     final m = n.metrics;
-    if (n.depth != 0 || m.axis != Axis.vertical) return false;
+    if (!widget.enabled || n.depth != 0 || m.axis != Axis.vertical) return false;
     final long = m.maxScrollExtent > m.viewportDimension * (widget.minPages - 1);
     if (!long) {
       if (_shown) _setShown(false);

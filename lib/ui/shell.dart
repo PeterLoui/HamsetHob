@@ -936,6 +936,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
               onNotification: _onPull,
               child: CrossScrollbar(
               resetKey: top ?? _tab,
+              enabled: top != null || _tab != 0, // مايظهرش في الرئيسية
               topInset: MediaQuery.paddingOf(context).top + StatusBarFade.fade + 70,
               bottomInset: barArea + 30,
               child: PinchZoom(
