@@ -14,6 +14,7 @@ enum CrossStyle {
   pill('كبسولة طويلة', 66),
   glow('صليب متوهج', 30),
   beads('مسبحة', 30),
+  pillBeads('كبسولة على مسبحة', 66),
   bubble('فقاعة نسبة', 32);
 
   const CrossStyle(this.label, this.thumb);
@@ -24,7 +25,7 @@ enum CrossStyle {
 /// شريط تمرير سريع على يمين الشاشة بصليب قبطي صغير كإبهام: بيظهر وقت السكرول بس ويختفي بعدها.
 /// السحب على الصليب بيطلع/ينزّل بسرعة في الصفحات الطويلة. بيشتغل مع أي صفحة قابلة للتمرير رأسيًا من غير ما تحتاج متحكم.
 class CrossScrollbar extends StatefulWidget {
-  const CrossScrollbar({super.key, required this.child, this.resetKey, this.topInset = 90, this.bottomInset = 110, this.minPages = 1.6, this.style = CrossStyle.disc});
+  const CrossScrollbar({super.key, required this.child, this.resetKey, this.topInset = 90, this.bottomInset = 110, this.minPages = 1.6, this.style = CrossStyle.pillBeads});
   final Widget child;
 
   /// لما يتغير (فتحنا شاشة تانية)، الشريط بيختفي.
@@ -127,7 +128,7 @@ class _CrossScrollbarState extends State<CrossScrollbar> {
                 builder: (context, f, _) => Stack(clipBehavior: Clip.none, children: [
                   Positioned.fill(child: CrossTrack(style: widget.style, color: c.accent)),
                   Positioned(
-                    right: widget.style == CrossStyle.pill ? 2 : 3,
+                    right: widget.style == CrossStyle.pill || widget.style == CrossStyle.pillBeads ? 2 : 3,
                     top: (box.maxHeight - thumb) * f,
                     width: 40,
                     height: thumb,
@@ -169,11 +170,11 @@ class CrossTrack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (style == CrossStyle.glow) return const SizedBox.shrink();
-    if (style == CrossStyle.beads) {
+    if (style == CrossStyle.beads || style == CrossStyle.pillBeads) {
       return Align(
         alignment: Alignment.centerRight,
         child: Padding(
-          padding: const EdgeInsets.only(right: 18),
+          padding: EdgeInsets.only(right: style == CrossStyle.pillBeads ? 19.5 : 18),
           child: CustomPaint(size: const Size(5, double.infinity), painter: _Beads(color)),
         ),
       );
@@ -237,6 +238,7 @@ class CrossThumb extends StatelessWidget {
           ),
         );
       case CrossStyle.pill:
+      case CrossStyle.pillBeads:
         // كبسولة زجاجية طويلة: الصليب فوق وتحته خطين للإمساك
         return Align(
           alignment: Alignment.topCenter,
