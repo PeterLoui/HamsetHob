@@ -6,6 +6,7 @@ import '../../core/coptic.dart' show ar;
 import '../../data/bible.dart';
 import '../../data/who_said.dart';
 import '../glass.dart';
+import '../who_feedback.dart';
 import '../theme.dart';
 
 /// «الآية دي من أي سفر؟»: ٣ أسئلة في اليوم جوه كارت الرئيسية نفسه، من إصحاحات قريتها فعلًا. من غير سلاسل أيام ولا عقاب.
@@ -62,7 +63,7 @@ class _WhoSaidCardState extends State<WhoSaidCard> {
   }
 
   void _pick(WhoQuestion q, int b) {
-    HapticFeedback.selectionClick();
+    HapticFeedback.lightImpact();
     setState(() {
       _picked = b;
       if (b == q.answer) _right++;
@@ -139,7 +140,9 @@ class _WhoSaidCardState extends State<WhoSaidCard> {
             alignment: Alignment.topCenter,
             child: !answered
                 ? const SizedBox(width: double.infinity)
-                : Padding(
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    KeyedSubtree(key: ValueKey('fb$_i'), child: _feedback(context, _picked == q.answer)),
+                    Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Row(children: [
                       Expanded(
@@ -154,9 +157,36 @@ class _WhoSaidCardState extends State<WhoSaidCard> {
                       ),
                     ]),
                   ),
+                  ]),
           ),
         ]),
       ),
+    );
+  }
+
+  static const _encourage = [
+    'كل إصحاح بتقراه بيفضل معاك.',
+    'مفيش حد بيحفظ من أول مرة، المهم تكمّل.',
+    'الكتاب مفتوح لك كل يوم.',
+    'خطوة صغيرة كل يوم بتفرق.',
+  ];
+  static const _praise = ['قراءتك بتثمر.', 'كلمة ثبتت في قلبك.', 'كمّل بنفس الانتباه.'];
+
+  Widget _feedback(BuildContext context, bool ok) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(children: [
+        SizedBox(width: 92, height: 92, child: ok ? const CelebrationCross(size: 92) : const GripHand(size: 92)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(ok ? 'أحسنت!' : 'امسك أكتر.. واقرا', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ok ? _WhoSaidCardState._green : c.accent)),
+            const SizedBox(height: 3),
+            Text(ok ? _praise[_i % _praise.length] : _encourage[_i % _encourage.length], style: TextStyle(fontSize: 13, height: 1.5, color: c.textSoft)),
+          ]),
+        ),
+      ]),
     );
   }
 }
