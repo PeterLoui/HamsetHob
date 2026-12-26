@@ -25,7 +25,7 @@ enum CrossStyle {
 /// شريط تمرير سريع على يمين الشاشة بصليب قبطي صغير كإبهام: بيظهر وقت السكرول بس ويختفي بعدها.
 /// السحب على الصليب بيطلع/ينزّل بسرعة في الصفحات الطويلة. بيشتغل مع أي صفحة قابلة للتمرير رأسيًا من غير ما تحتاج متحكم.
 class CrossScrollbar extends StatefulWidget {
-  const CrossScrollbar({super.key, required this.child, this.resetKey, this.topInset = 90, this.bottomInset = 110, this.minPages = 1.6, this.style = CrossStyle.pillBeads});
+  const CrossScrollbar({super.key, required this.child, this.resetKey, this.topInset = 90, this.bottomInset = 110, this.minPages = 1.15, this.style = CrossStyle.pillBeads});
   final Widget child;
 
   /// لما يتغير (فتحنا شاشة تانية)، الشريط بيختفي.
