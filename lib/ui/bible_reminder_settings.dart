@@ -151,6 +151,58 @@ class _BibleReminderSettingsState extends State<BibleReminderSettings> {
             HabitChart(habit: h, morningAt: s.bibleMorningAt == -2 ? null : (s.bibleMorningAt >= 0 ? s.bibleMorningAt : h.morning), nightAt: s.bibleNightAt == -2 ? null : (s.bibleNightAt >= 0 ? s.bibleNightAt : h.night)),
             row('الصبح بدري', Icons.wb_twilight_rounded, true),
             row('قبل النوم', Icons.bedtime_outlined, false),
+            Divider(height: 8, color: c.hairline),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Row(children: [
+                Icon(Icons.favorite_border_rounded, size: 22, color: c.accent),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('تشجيع لو بطّلت تقرا', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.text)),
+                    Text(s.bibleLapse ? 'لو بقالك ${ar(s.bibleLapseDays)} أيام ما قريتش، هبعتلك «إتشجع وإقرا، متسيبش كتابك»' : 'متوقف', style: TextStyle(fontSize: 12, height: 1.4, color: c.textSoft)),
+                  ]),
+                ),
+                AppSwitch(
+                  value: s.bibleLapse,
+                  label: 'تشجيع لو بطّلت تقرا',
+                  onChanged: (v) {
+                    s.bibleLapse = v;
+                    _changed();
+                  },
+                ),
+              ]),
+            ),
+            if (s.bibleLapse)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                child: Row(children: [
+                  Text('بعد', style: TextStyle(fontSize: 13, color: c.textSoft)),
+                  const SizedBox(width: 10),
+                  for (final d in const [2, 3, 5, 7, 10])
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: GestureDetector(
+                        onTap: () {
+                          s.bibleLapseDays = d;
+                          _changed();
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 40,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: s.bibleLapseDays == d ? c.accent : c.hairline.withValues(alpha: .5),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(ar(d), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: s.bibleLapseDays == d ? c.onAccent : c.textSoft)),
+                        ),
+                      ),
+                    ),
+                  Text('أيام', style: TextStyle(fontSize: 13, color: c.textSoft)),
+                ]),
+              ),
           ],
         ]),
       ),

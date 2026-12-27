@@ -139,6 +139,13 @@ class AppSettings extends ChangeNotifier {
   int get bibleNightAt => _prefs.getInt('rem_bible_pm') ?? -1;
   set bibleNightAt(int v) => _set(() => _prefs.setInt('rem_bible_pm', v));
 
+  /// تشجيع لو بطّلت تقرا: بعد كام يوم من آخر قراءة (٢…١٤).
+  bool get bibleLapse => _prefs.getBool('rem_bible_lapse') ?? true;
+  set bibleLapse(bool v) => _set(() => _prefs.setBool('rem_bible_lapse', v));
+
+  int get bibleLapseDays => _prefs.getInt('rem_bible_lapse_days') ?? 3;
+  set bibleLapseDays(int v) => _set(() => _prefs.setInt('rem_bible_lapse_days', v));
+
   int get verseAt => _prefs.getInt('rem_verse_at') ?? -1;
   set verseAt(int v) => _set(() => _prefs.setInt('rem_verse_at', v));
 

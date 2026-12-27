@@ -55,7 +55,10 @@ class Reminders {
       final at = s.verseAt >= 0 ? s.verseAt : UsageLog.instance.suggested();
       out.add({'id': 90, 'title': 'آيتك النهارده', 'body': 'اضغط تقرأ رسالة اليوم', 'minutes': at});
     }
-    if (s.bibleReminder) out.addAll(_bible(s));
+    if (s.bibleReminder) {
+      out.addAll(_bible(s));
+      if (s.bibleLapse) out.addAll(lapse(lastReadDay: _lastReadDay(), now: now, days: s.bibleLapseDays, next: _nextCh()));
+    }
     if (s.feastReminders) {
       final at = s.feastAt;
       for (var d = 1; d <= horizonDays; d++) {
@@ -76,12 +79,54 @@ class Reminders {
     return out;
   }
 
+  static const _lapseAt = 17 * 60 + 30;
+
+  static DateTime? _lastReadDay() {
+    final keys = ReadingLog.instance.days.entries.where((e) => e.value.isNotEmpty).map((e) => e.key).toList()..sort();
+    if (keys.isEmpty) return null;
+    final p = keys.last.split('-').map(int.parse).toList();
+    return DateTime(p[0], p[1], p[2]);
+  }
+
+  static (int, int)? _nextCh() {
+    final last = BibleMarks.instance.lastRead;
+    return last == null ? null : ReadingHabit.next(last.book, last.chapter);
+  }
+
+  /// تشجيع لو بطّلت تقرا: أول تذكير بعد [days] يوم من آخر قراءة (٥:٣٠ م)، وبعدها بـ ٣ أيام وبعدها بـ ٧ أيام كمان لو لسه ماقريتش.
+  /// لو فات الميعاد خلاص، أول تذكير بيبقى النهاردة أو بكرة. وأي قراءة جديدة بتلغيهم (التطبيق بيعيد الحساب).
+  static List<Map<String, Object?>> lapse({required DateTime? lastReadDay, required DateTime now, required int days, (int, int)? next}) {
+    if (lastReadDay == null) return const [];
+    final out = <Map<String, Object?>>[];
+    var first = DateTime(lastReadDay.year, lastReadDay.month, lastReadDay.day + days, _lapseAt ~/ 60, _lapseAt % 60);
+    while (!first.isAfter(now)) {
+      first = DateTime(first.year, first.month, first.day + 1, _lapseAt ~/ 60, _lapseAt % 60);
+    }
+    final dayOf = DateTime(lastReadDay.year, lastReadDay.month, lastReadDay.day);
+    const gaps = [0, 3, 7];
+    final where = next == null ? 'أي إصحاح' : '${books[next.$1 - 1].name} ${_ar(next.$2)}';
+    for (var i = 0; i < gaps.length; i++) {
+      final when = DateTime(first.year, first.month, first.day + gaps[i], _lapseAt ~/ 60, _lapseAt % 60);
+      final away = DateTime(when.year, when.month, when.day).difference(dayOf).inDays;
+      final (title, body) = switch (i) {
+        0 => ('وحشنا كتابك', 'بقالك ${_days(away)} ما قريتش. إتشجع، إصحاح واحد كفاية. كمّل من $where'),
+        1 => ('متسيبش كتابك', 'بقالك ${_days(away)}. مفيش حاجة فاتت، ابدأ بإصحاح قصير النهاردة: $where'),
+        _ => ('الكتاب مستنيك', 'بقالك ${_days(away)}. رجّع عادتك خطوة واحدة: $where'),
+      };
+      out.add({'id': 93 + i, 'title': title, 'body': body, 'at': when.millisecondsSinceEpoch, if (next != null) 'prayer': 'bible:${next.$1}.${next.$2}', 'skipIfRead': true});
+    }
+    return out;
+  }
+
+  static String _days(int n) => n == 1 ? 'يوم' : n == 2 ? 'يومين' : n <= 10 ? '${_ar(n)} أيام' : '${_ar(n)} يوم';
+  static String _ar(int n) => n.toString().split('').map((d) => '٠١٢٣٤٥٦٧٨٩'[int.parse(d)]).join();
+
   /// تذكير القراءة: صبح وليل حسب عادتك (أو اللي اخترته). بيتجاهله الأندرويد لو قريت إصحاح النهاردة.
   static List<Map<String, Object?>> _bible(AppSettings s) {
     final h = ReadingHabit.instance.learned();
     final last = BibleMarks.instance.lastRead;
     final (b, c) = last == null ? (43, 1) : ReadingHabit.next(last.book, last.chapter);
-    final ref = '${books[b - 1].name} $c';
+    final ref = '${books[b - 1].name} ${_ar(c)}';
     Map<String, Object?> one(int id, String title, int minutes) => {
           'id': id,
           'title': title,
