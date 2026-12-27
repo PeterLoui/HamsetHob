@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/coptic.dart';
 import '../../data/bible.dart';
 import '../../data/journal.dart';
+import '../../data/reminders.dart';
 import '../../data/store.dart';
 import '../../data/study.dart';
 import '../glass.dart';
@@ -311,6 +312,7 @@ class _ChapterScreenState extends State<ChapterScreen> {
       setState(() => _verses = v);
       try {
         ReadingLog.instance.record(_book, _chapter);
+        Reminders.sync(); // تذكير القراءة بيتظبط على عادتك وعلى الإصحاح الجاي
       } catch (_) {/* السجل مش محمّل (اختبارات) */}
       // آخر موضع قراءة، عشان «كمّل القراءة» في شاشة الكتاب
       BibleMarks.instance.saveLast(_book, _chapter, _highlight > 0 ? _highlight : 1);

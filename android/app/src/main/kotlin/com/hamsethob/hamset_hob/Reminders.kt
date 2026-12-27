@@ -40,6 +40,7 @@ object Reminders {
                 (m["minutes"] as? Number)?.let { put("minutes", it.toInt()) }
                 (m["at"] as? Number)?.let { put("at", it.toLong()) }
                 (m["prayer"] as? String)?.let { put("prayer", it) }
+                if (m["skipIfRead"] == true) put("skipIfRead", true)
             })
         }
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -90,6 +91,7 @@ object Reminders {
             intent.putExtra("title", o.optString("title"))
             intent.putExtra("body", o.optString("body"))
             if (o.has("prayer")) intent.putExtra(EXTRA_PRAYER, o.getString("prayer"))
+            if (o.optBoolean("skipIfRead", false)) intent.putExtra("skipIfRead", true)
         }
         return PendingIntent.getBroadcast(ctx, id, intent, flag or PendingIntent.FLAG_IMMUTABLE)
     }
@@ -112,10 +114,25 @@ object Reminders {
         }
     }
 
+    /**
+     * هل قريت إصحاح النهاردة؟ التطبيق بيسجّل القراءة في سجل (read_log) على SharedPreferences بتاعة Flutter،
+     * فنقدر نقراه من هنا والتطبيق مقفول. لو مش قادرين نقرا السجل، نفترض إنك ماقريتش (الأحسن نذكّرك زيادة من إننا نسكت).
+     */
+    fun readToday(ctx: Context): Boolean {
+        return try {
+            val raw = ctx.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).getString("flutter.read_log", null) ?: return false
+            val today = LocalDateTime.now().toLocalDate().toString() // yyyy-MM-dd
+            val arr = JSONObject(raw).optJSONArray(today)
+            arr != null && arr.length() > 0
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun show(ctx: Context, id: Int, title: String, body: String, prayer: String?) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 33 && !nm.areNotificationsEnabled()) return
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "تذكير الصلاة والأعياد", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "تذكير الصلاة والأعياد والقراءة", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
             ctx, id,
             Intent(ctx, MainActivity::class.java).apply {
@@ -142,6 +159,11 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra("id", -1)
         if (id < 0) return
+        // تذكير القراءة بيتجاهل نفسه لو قريت النهاردة، وبيتجدّد لبكرة عادي
+        if (intent.getBooleanExtra("skipIfRead", false) && Reminders.readToday(context)) {
+            Reminders.reschedule(context, id)
+            return
+        }
         Reminders.show(
             context, id,
             intent.getStringExtra("title") ?: "",

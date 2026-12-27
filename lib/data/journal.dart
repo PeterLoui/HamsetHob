@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'bible.dart';
+import 'reading_habit.dart';
 
 /// تأمل مكتوب: بتاريخه، ومربوط بآية لو اتكتب من آية.
 class JournalEntry {
@@ -107,6 +108,9 @@ class ReadingLog {
     final d = now ?? DateTime.now();
     final set = days.putIfAbsent(_day(d), () => <String>{});
     if (!set.add('$book.$chapter')) return;
+    try {
+      ReadingHabit.instance.record(now: d);
+    } catch (_) {/* مش محمّل (اختبارات) */}
     final cutoff = _day(DateTime(d.year - 1, 1, 1));
     days.removeWhere((k, _) => k.compareTo(cutoff) < 0);
     _prefs.setString('read_log', jsonEncode({for (final e in days.entries) e.key: e.value.toList()}));

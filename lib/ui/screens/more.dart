@@ -17,6 +17,7 @@ import '../../native/native_bridge.dart';
 import '../accent_picker.dart';
 import '../../core/synaxarium.dart';
 import '../../data/saint_images.dart';
+import '../bible_reminder_settings.dart';
 import '../glass.dart';
 import '../theme.dart';
 import '../update_dialog.dart';
@@ -255,6 +256,8 @@ class _MoreScreenState extends State<MoreScreen> {
             child: Text('الضغط على الإشعار بيفتح الصلاة. التذكير ممكن يتأخر دقايق قليلة لتوفير البطارية.',
                 style: TextStyle(fontSize: 11, height: 1.5, color: c.textFaint)),
           ),
+          _label('قراءة الكتاب المقدس'),
+          const BibleReminderSettings(),
           _label('آية اليوم'),
           _toggle('تذكير يومي بآية اليوم', 'إشعار بيفتح رسالة اليوم', settings.verseReminder, (v) {
             settings.verseReminder = v;

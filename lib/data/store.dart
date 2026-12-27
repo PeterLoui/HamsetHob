@@ -129,6 +129,16 @@ class AppSettings extends ChangeNotifier {
   bool get verseReminder => _prefs.getBool('rem_verse') ?? false;
   set verseReminder(bool v) => _set(() => _prefs.setBool('rem_verse', v));
 
+  /// تذكير قراءة الكتاب المقدس: بيتعلّم من أوقات قراءتك. وقت الصبح/الليل: -١ تلقائي، -٢ متوقف، غير كده الوقت اللي اخترته.
+  bool get bibleReminder => _prefs.getBool('rem_bible') ?? false;
+  set bibleReminder(bool v) => _set(() => _prefs.setBool('rem_bible', v));
+
+  int get bibleMorningAt => _prefs.getInt('rem_bible_am') ?? -1;
+  set bibleMorningAt(int v) => _set(() => _prefs.setInt('rem_bible_am', v));
+
+  int get bibleNightAt => _prefs.getInt('rem_bible_pm') ?? -1;
+  set bibleNightAt(int v) => _set(() => _prefs.setInt('rem_bible_pm', v));
+
   int get verseAt => _prefs.getInt('rem_verse_at') ?? -1;
   set verseAt(int v) => _set(() => _prefs.setInt('rem_verse_at', v));
 

@@ -5,6 +5,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 
 import 'audio/radio_player.dart';
 import 'data/books.dart';
+import 'data/reading_habit.dart';
 import 'data/journal.dart';
 import 'data/memory.dart';
 import 'data/prayers.dart' show stations;
@@ -44,6 +45,7 @@ Future<void> main() async {
   await Journal.load();
   await ReadingLog.load();
   await UsageLog.load();
+  await ReadingHabit.load();
   UsageLog.instance.recordOpen();
   await SermonDownloads.load();
   await MemoryStore.load();

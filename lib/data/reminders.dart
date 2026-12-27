@@ -1,6 +1,8 @@
 import '../core/synaxarium.dart';
 import '../native/native_bridge.dart';
+import 'bible.dart';
 import 'journal.dart';
+import 'reading_habit.dart';
 import 'store.dart';
 
 /// ساعة من الأجبية ليها تذكير: [prayerId] هو رقم الصلاة في assets/agpeya.json (بيفتحها الإشعار).
@@ -53,6 +55,7 @@ class Reminders {
       final at = s.verseAt >= 0 ? s.verseAt : UsageLog.instance.suggested();
       out.add({'id': 90, 'title': 'آيتك النهارده', 'body': 'اضغط تقرأ رسالة اليوم', 'minutes': at});
     }
+    if (s.bibleReminder) out.addAll(_bible(s));
     if (s.feastReminders) {
       final at = s.feastAt;
       for (var d = 1; d <= horizonDays; d++) {
@@ -71,6 +74,28 @@ class Reminders {
       }
     }
     return out;
+  }
+
+  /// تذكير القراءة: صبح وليل حسب عادتك (أو اللي اخترته). بيتجاهله الأندرويد لو قريت إصحاح النهاردة.
+  static List<Map<String, Object?>> _bible(AppSettings s) {
+    final h = ReadingHabit.instance.learned();
+    final last = BibleMarks.instance.lastRead;
+    final (b, c) = last == null ? (43, 1) : ReadingHabit.next(last.book, last.chapter);
+    final ref = '${books[b - 1].name} $c';
+    Map<String, Object?> one(int id, String title, int minutes) => {
+          'id': id,
+          'title': title,
+          'body': last == null ? 'ابدأ بـ $ref' : 'كمّل: $ref',
+          'minutes': minutes,
+          'prayer': 'bible:$b.$c',
+          'skipIfRead': true,
+        };
+    final am = s.bibleMorningAt == -2 ? null : (s.bibleMorningAt >= 0 ? s.bibleMorningAt : h.morning);
+    final pm = s.bibleNightAt == -2 ? null : (s.bibleNightAt >= 0 ? s.bibleNightAt : h.night);
+    return [
+      if (am != null) one(91, 'صباح الخير.. إصحاح واحد يبدأ بيه يومك', am),
+      if (pm != null) one(92, 'قبل ما تنام.. إصحاح واحد', pm),
+    ];
   }
 
   static Future<void> sync() => NativeBridge.scheduleReminders(build(AppSettings.instance, DateTime.now()));

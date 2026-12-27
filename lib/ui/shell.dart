@@ -598,6 +598,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
   }
 
   Future<void> _openPrayerById(String id) async {
+    // إشعار تذكير القراءة: «bible:كتاب.إصحاح»
+    if (id.startsWith('bible:')) {
+      final p = id.substring(6).split('.');
+      final b = int.tryParse(p.first), c = int.tryParse(p.last);
+      if (b != null && c != null && mounted) _open(ChapterOverlay(VerseRef(b, c, 1)));
+      return;
+    }
     final agpeya = await AgpeyaRepository.instance.load();
     final prayer = agpeya.hours.where((p) => p.id == id).firstOrNull;
     if (prayer != null && mounted) _open(AgpeyaPrayerOverlay(prayer));
