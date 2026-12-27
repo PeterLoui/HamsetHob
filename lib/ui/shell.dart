@@ -758,6 +758,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
   bool _showGear(SubScreen? top) => switch (top) {
         SettingsOverlay() ||
         SettingsPageOverlay() ||
+        EasyOverlay() ||
         ChapterOverlay() ||
         StudyReaderOverlay() ||
         TasbehaReaderOverlay() ||

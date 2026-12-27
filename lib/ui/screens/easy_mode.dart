@@ -57,7 +57,20 @@ class EasyScreen extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(18, pad.top, 18, pad.bottom + 40),
       children: [
-        ScreenHeader('وضع الراحة', subtitle: 'أزرار كبيرة وواضحة', trailing: _ExitPill(onTap: onExit)),
+        // رأس خاص: العنوان يمين وزرار «الرئيسية» شمال على نفس الخط (من غير ترس الإعدادات العايم)
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 18),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('وضع الراحة', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.2, color: c.text)),
+                Text('أزرار كبيرة وواضحة', style: TextStyle(fontSize: 15, color: c.textFaint)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            _ExitPill(onTap: onExit),
+          ]),
+        ),
         FutureBuilder<DailyVerse>(
           future: verse != null ? Future.value(verse) : BibleRepository.instance.dailyVerse(DateTime.now()),
           builder: (context, snap) {
