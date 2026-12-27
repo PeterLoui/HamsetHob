@@ -57,6 +57,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenCalendar,
     required this.onOpenJournal,
     required this.onOpenNeeds,
+    this.onOpenEasy,
   });
 
   final DateTime today;
@@ -68,6 +69,8 @@ class HomeScreen extends StatefulWidget {
   /// زرار تسبحة الليلة/المناسبة: بيفتح القارئ على أول لحن في اليوم.
   final void Function(TasbehaBook book, TasbehaDay day) onOpenTonight;
   final ValueChanged<DailyVerse> onVerseLoaded;
+  /// وضع الراحة: زرار سريع في الرأس.
+  final VoidCallback? onOpenEasy;
   final VoidCallback onOpenNativity, onOpenLent, onOpenMemory, onOpenSearch, onOpenNeeds, onOpenCalendar, onOpenJournal;
 
   @override
@@ -263,6 +266,10 @@ class _HomeScreenState extends State<HomeScreen> {
           _TopButton(icon: Icons.calendar_month_outlined, tooltip: 'النتيجة والتقويم', onTap: widget.onOpenCalendar),
           const SizedBox(width: 8),
           _TopButton(icon: Icons.favorite_border, tooltip: 'المفضلة', onTap: widget.onOpenFavorites),
+          if (widget.onOpenEasy != null) ...[
+            const SizedBox(width: 8),
+            _TopButton(icon: Icons.spa_outlined, tooltip: 'وضع الراحة', onTap: widget.onOpenEasy!),
+          ],
         ]),
         const SizedBox(height: 12),
         // صورة قديس اليوم أو العيد ورا التاريخ والتذكار: من الشمال، بشفافية ٣٠٪، وبتتلاشى لنص الصفحة

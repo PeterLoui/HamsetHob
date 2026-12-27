@@ -551,6 +551,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
     // بنقارن التاريخ كل شوية، وكمان أول ما التطبيق يرجع للواجهة.
     _dayTicker = Timer.periodic(const Duration(seconds: 20), (_) => _checkDay());
     NativeBridge.onLaunchRef((ref) => _open(ChapterOverlay(ref)));
+    // وضع الراحة شغّال: التطبيق بيفتح عليه
+    if (AppSettings.instance.easyMode) _overlays.add(const EasyOverlay());
     // زرار التشغيل في ويدجت الإذاعة
     NativeBridge.onResumeRadio = RadioPlayer.instance.resumeLast;
     NativeBridge.takeResume().then((yes) {
@@ -661,6 +663,31 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
     });
   }
 
+  /// وضع الراحة: بيتشغّل ويفضل شغّال (التطبيق بيفتح عليه) لحد ما تضغط «الرئيسية» أو «إيقاف».
+  void _enterEasy() {
+    AppSettings.instance.easyMode = true;
+    if (_overlays.isNotEmpty && _overlays.last is EasyOverlay) return;
+    _open(const EasyOverlay());
+  }
+
+  void _exitEasy() {
+    AppSettings.instance.easyMode = false;
+    setState(() {
+      _activePos = null;
+      _overlays.clear();
+    });
+    _go(0);
+  }
+
+  /// «قراءات اليوم» من وضع الراحة: بنقفل شاشة الراحة ونفتح التبويب، والرجوع منه بيرجّعنا لوضع الراحة.
+  void _easyReadings() {
+    setState(() {
+      _activePos = null;
+      _overlays.clear();
+    });
+    _go(2);
+  }
+
   void _back() {
     if (_overlays.isNotEmpty && _overlays.last is SearchOverlay) _searchFocus.unfocus();
     setState(() {
@@ -714,6 +741,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
             onOpenMemory: () => _open(const MemoryOverlay()),
             onOpenSearch: _openSearch,
             onOpenNeeds: () => _open(const NeedsOverlay()),
+            onOpenEasy: _enterEasy,
           ),
         1 => BibleScreen(onOpenChapter: (r) => _open(ChapterOverlay(r))),
         2 => KeepAwake(active: _tab == 2 && _overlays.isEmpty, child: ReadingsScreen(today: _today, onOpenSynaxarium: (d) => _open(SynaxariumOverlay(d)))),
@@ -797,7 +825,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
             onOpenFavorites: () => _open(const FavoritesOverlay()),
             onOpenJournal: () => _open(const JournalOverlay()),
             onOpenSummary: () => _open(const YearSummaryOverlay()),
-            onOpenEasy: () => _open(const EasyOverlay()),
+            onOpenEasy: _enterEasy,
             onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
             onSettingsChanged: () {
               widget.onThemeChanged();
@@ -811,7 +839,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
             onOpenFavorites: () => _open(const FavoritesOverlay()),
             onOpenJournal: () => _open(const JournalOverlay()),
             onOpenSummary: () => _open(const YearSummaryOverlay()),
-            onOpenEasy: () => _open(const EasyOverlay()),
+            onOpenEasy: _enterEasy,
             onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
             onSettingsChanged: () {
               widget.onThemeChanged();
@@ -822,8 +850,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
         JournalOverlay() => JournalScreen(onBack: _back, onOpenRef: (r) => _open(ChapterOverlay(r))),
         YearSummaryOverlay() => YearSummaryScreen(onBack: _back),
         EasyOverlay() => EasyScreen(
-            onBack: _back,
-            onReadings: () => _go(2),
+            onExit: _exitEasy,
+            onReadings: _easyReadings,
             onPrayers: () => _open(const PrayersOverlay()),
             onTasbeha: () => _open(const TasbehaOverlay()),
             onRadio: () => _open(const RadioOverlay()),
@@ -930,6 +958,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
           _back();
         } else if (_tab != 0) {
           _go(0);
+          if (AppSettings.instance.easyMode) _open(const EasyOverlay());
         } else {
           final now = DateTime.now();
           if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 2)) {

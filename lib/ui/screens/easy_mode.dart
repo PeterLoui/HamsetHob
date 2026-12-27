@@ -8,8 +8,8 @@ import '../theme.dart';
 /// «وضع الراحة»: أزرار كبيرة جدًا وخط كبير ولمس واسع، لأهم خمس حاجات (آية اليوم، إنجيل اليوم، الأجبية، التسبحة، الراديو).
 /// مصمم للكبار وللاستخدام السريع. (مفيش أوامر صوتية: التعرّف على العربي محتاج خدمة إضافية ولسه ما اتجرّبش.)
 class EasyScreen extends StatelessWidget {
-  const EasyScreen({super.key, required this.onBack, required this.onReadings, required this.onPrayers, required this.onTasbeha, required this.onRadio, required this.onVerse, this.verse});
-  final VoidCallback onBack, onReadings, onPrayers, onTasbeha, onRadio;
+  const EasyScreen({super.key, required this.onExit, required this.onReadings, required this.onPrayers, required this.onTasbeha, required this.onRadio, required this.onVerse, this.verse});
+  final VoidCallback onExit, onReadings, onPrayers, onTasbeha, onRadio;
   final ValueChanged<VerseRef> onVerse;
 
   /// للمعاينة والاختبار: آية جاهزة بدل التحميل.
@@ -57,7 +57,7 @@ class EasyScreen extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(18, pad.top, 18, pad.bottom + 40),
       children: [
-        ScreenHeader('وضع الراحة', subtitle: 'أزرار كبيرة وواضحة', onBack: onBack),
+        ScreenHeader('وضع الراحة', subtitle: 'أزرار كبيرة وواضحة', trailing: _ExitPill(onTap: onExit)),
         FutureBuilder<DailyVerse>(
           future: verse != null ? Future.value(verse) : BibleRepository.instance.dailyVerse(DateTime.now()),
           builder: (context, snap) {
@@ -86,7 +86,71 @@ class EasyScreen extends StatelessWidget {
         _tile(context, Icons.access_time_rounded, 'الأجبية', 'صلوات السواعي', onPrayers),
         _tile(context, Icons.nightlight_round, 'التسبحة', 'تسبحة نصف الليل', onTasbeha),
         _tile(context, Icons.headphones_rounded, 'الراديو', 'استمع للعظات والألحان', onRadio),
+        const SizedBox(height: 8),
+        _ExitButton(onTap: onExit),
       ],
+    );
+  }
+}
+
+/// زرار «الرئيسية» الصغير في الرأس: بيقفل وضع الراحة ويرجّعك للرئيسية فورًا.
+class _ExitPill extends StatelessWidget {
+  const _ExitPill({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: 'خروج من وضع الراحة والرجوع للرئيسية',
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          onTap();
+        },
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(24)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.home_rounded, size: 22, color: c.onAccent),
+            const SizedBox(width: 6),
+            Text('الرئيسية', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: c.onAccent)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// زرار كبير في آخر الشاشة: خروج من وضع الراحة (بيطفيه ويرجّعك للرئيسية).
+class _ExitButton extends StatelessWidget {
+  const _ExitButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: 'إيقاف وضع الراحة والرجوع للرئيسية',
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          onTap();
+        },
+        child: Container(
+          height: 72,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: c.accent, width: 2)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.power_settings_new_rounded, size: 30, color: c.accent),
+            const SizedBox(width: 12),
+            Text('إيقاف وضع الراحة', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.accent)),
+          ]),
+        ),
+      ),
     );
   }
 }

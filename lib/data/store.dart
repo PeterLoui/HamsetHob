@@ -146,6 +146,10 @@ class AppSettings extends ChangeNotifier {
   int get bibleLapseDays => _prefs.getInt('rem_bible_lapse_days') ?? 3;
   set bibleLapseDays(int v) => _set(() => _prefs.setInt('rem_bible_lapse_days', v));
 
+  /// وضع الراحة شغّال: التطبيق بيفتح عليه، لحد ما تضغط «خروج».
+  bool get easyMode => _prefs.getBool('easy_mode') ?? false;
+  set easyMode(bool v) => _set(() => _prefs.setBool('easy_mode', v));
+
   int get verseAt => _prefs.getInt('rem_verse_at') ?? -1;
   set verseAt(int v) => _set(() => _prefs.setInt('rem_verse_at', v));
 
