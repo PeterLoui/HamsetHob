@@ -25,8 +25,12 @@ import 'home.dart' show VerseActions;
 
 /// المزيد: المفضلة والإعدادات وتحميل الكتاب المقدس.
 class MoreScreen extends StatefulWidget {
-  const MoreScreen({super.key, required this.onOpenFavorites, required this.onOpenJournal, required this.onOpenSummary, required this.onOpenEasy, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro, this.onBack});
+  const MoreScreen({super.key, this.page, required this.onOpenPage, required this.onOpenFavorites, required this.onOpenJournal, required this.onOpenSummary, required this.onOpenEasy, required this.onOpenReadingPlans, required this.onSettingsChanged, required this.onOpenIntro, this.onBack});
   final VoidCallback? onBack;
+
+  /// null = الرئيسية، أو اسم قسم (look/notify/sound/updates/offline).
+  final String? page;
+  final ValueChanged<String> onOpenPage;
   final VoidCallback onOpenIntro;
   final VoidCallback onOpenFavorites, onOpenJournal, onOpenSummary, onOpenEasy;
   final VoidCallback onOpenReadingPlans;
@@ -157,35 +161,107 @@ class _MoreScreenState extends State<MoreScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final time = _fmt(settings.morningMinutes);
+  /// أقسام الإعدادات: كل قسم صفحة فرعية (الرئيسية فيها قايمة قصيرة بس).
+  static const pageTitles = {
+    'look': 'المظهر والخط',
+    'notify': 'التذكيرات والإشعارات',
+    'sound': 'الصوت والخلفية',
+    'updates': 'التحديثات',
+    'offline': 'الكتاب بدون إنترنت',
+  };
 
-    return ListenableBuilder(
-      listenable: settings,
-      builder: (context, _) => ListView(
-        padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, 24),
-        children: [
-          ScreenHeader('الإعدادات', onBack: widget.onBack),
-          _group(null, [
-            _item('المفضلة', '${ar(Favorites.instance.items.length)} آية محفوظة', widget.onOpenFavorites),
-            _item('يومياتي', '${ar(Journal.instance.items.length)} تأمل · على جهازك بس', widget.onOpenJournal),
-            _item('سنتك مع الكتاب', 'ملخص قراءتك ويومياتك', widget.onOpenSummary),
-            _item('خطط قراءة الكتاب', 'اقرأ الكتاب بترتيب وتابع تقدّمك', widget.onOpenReadingPlans),
-            _item('وضع الراحة', 'أزرار كبيرة وخط كبير لأهم الحاجات', widget.onOpenEasy),
-            _item('جولة تعريفية', 'اعرف إزاي تستخدم التطبيق', widget.onOpenIntro),
-          ]),
-          _label('المظهر'),
-          AppSegmented(
-            labels: [for (final t in ThemeChoice.values) t.label],
-            selectedIndex: settings.theme.index,
-            onSelected: (i) {
-              settings.theme = ThemeChoice.values[i];
-              widget.onSettingsChanged();
-            },
+  int get _remindersOn =>
+      prayerHours.where((h) => settings.hourOn(h.id)).length +
+      [settings.bibleReminder, settings.verseReminder, settings.feastReminders, settings.morningEnabled, settings.lockNotification].where((x) => x).length;
+
+  Widget _tile(IconData icon, String label, VoidCallback onTap) {
+    final c = context.colors;
+    return Expanded(
+      child: GlassPanel(
+        radius: 20,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        onTap: onTap,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 26, color: c.accent),
+          const SizedBox(height: 7),
+          Text(label, maxLines: 2, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, height: 1.3, fontWeight: FontWeight.w600, color: c.text)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _cat(IconData icon, String title, String subtitle, String page) {
+    final c = context.colors;
+    return InkWell(
+      onTap: () => widget.onOpenPage(page),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: c.accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, size: 21, color: c.accent),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.text)),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.textSoft)),
+            ]),
+          ),
+          Icon(Icons.chevron_left, color: c.textSoft),
+        ]),
+      ),
+    );
+  }
+
+  List<Widget> _home(BuildContext context) {
+    final c = context.colors;
+    final up = Updater.instance;
+    return [
+      ScreenHeader('الإعدادات', onBack: widget.onBack),
+      Row(children: [
+        _tile(Icons.favorite_border_rounded, 'المفضلة', widget.onOpenFavorites),
+        const SizedBox(width: 10),
+        _tile(Icons.edit_note_rounded, 'يومياتي', widget.onOpenJournal),
+        const SizedBox(width: 10),
+        _tile(Icons.auto_graph_rounded, 'سنتك مع الكتاب', widget.onOpenSummary),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        _tile(Icons.checklist_rounded, 'خطط القراءة', widget.onOpenReadingPlans),
+        const SizedBox(width: 10),
+        _tile(Icons.spa_outlined, 'وضع الراحة', widget.onOpenEasy),
+        const SizedBox(width: 10),
+        _tile(Icons.explore_outlined, 'جولة تعريفية', widget.onOpenIntro),
+      ]),
+      _label('المظهر'),
+      AppSegmented(
+        labels: [for (final t in ThemeChoice.values) t.label],
+        selectedIndex: settings.theme.index,
+        onSelected: (i) {
+          settings.theme = ThemeChoice.values[i];
+          widget.onSettingsChanged();
+        },
+      ),
+      const SizedBox(height: 14),
+      _group(null, [
+        _cat(Icons.palette_outlined, 'المظهر والخط', '${settings.theme.label} · ${settings.scriptureFont ? 'خط أميري' : 'خط عادي'}', 'look'),
+        _cat(Icons.notifications_none_rounded, 'التذكيرات والإشعارات', _remindersOn == 0 ? 'كلها متوقفة' : '${ar(_remindersOn)} شغّالة', 'notify'),
+        _cat(Icons.graphic_eq_rounded, 'الصوت والخلفية', 'الإذاعة في الخلفية والبحث في الصور', 'sound'),
+        _cat(Icons.cloud_download_outlined, 'الكتاب بدون إنترنت', _offline == true ? 'محمّل على الجهاز' : 'غير محمّل', 'offline'),
+        _cat(Icons.system_update_alt_rounded, 'التحديثات', '${settings.autoUpdate ? 'تلقائي' : 'يدوي'}${up.installed > 0 ? ' · ${ar('2.1.${up.installed}')}' : ''}', 'updates'),
+      ]),
+      const SizedBox(height: 18),
+          Text(
+            'النصوص: ترجمة فاندايك (bolls.life) • القطمارس والسنكسار: katameros.app • العظات: popeshenouda.org.eg • الصور: ويكيبيديا',
+            style: TextStyle(fontSize: 11, height: 1.6, color: c.textFaint),
+          ),
+    ];
+  }
+
+  List<Widget> _look() => [
           AccentPicker(onChanged: widget.onSettingsChanged),
           const SizedBox(height: 10),
           _toggle('ضوء متزامن مع الإيقاع', 'الضوء اللي بيظهر والصوت شغال يتحرك مع الصوت نفسه. أندرويد بيطلب إذن الميكروفون، والتطبيق مابيسجّلش حاجة', settings.syncLight, (v) async {
@@ -205,7 +281,9 @@ class _MoreScreenState extends State<MoreScreen> {
           const SizedBox(height: 10),
           _readingSize(),
           _toggle('القبطي المعرّب', 'يظهر في مربع منفصل تحت العربي في الخولاجي والتسبحة', settings.showCoptic, (v) => settings.showCoptic = v),
-          _label('الصوت في الخلفية'),
+      ];
+
+  List<Widget> _sound() => [
           _group(null, [
             _item('التشغيل التلقائي', 'في شاومي وHyperOS: فعّله عشان الإذاعة ماتقفش بعد ما تخرج', () => NativeBridge.openBackgroundSettings('autostart')),
             _item('توفير البطارية', 'اختار «بدون قيود» للتطبيق', () => NativeBridge.openBackgroundSettings('battery')),
@@ -213,49 +291,12 @@ class _MoreScreenState extends State<MoreScreen> {
             _item('فحص صورة تذكار اليوم', 'يجرّب تحميل الصورة من ويكيميديا ويقولك السبب لو فشلت', _checkImage),
             _item('فحص أزرار شاشة القفل والإشعارات', 'يتأكد من الإذن والبطارية وقناة الإذاعة', _checkMedia),
           ]),
-          _label('الإشعارات'),
-          _toggle('رسالة الصباح', 'إشعار يومي برسالة اليوم', settings.morningEnabled, (v) {
-            settings.morningEnabled = v;
-            NativeBridge.scheduleMorning(v, settings.morningMinutes);
-          }),
-          if (settings.morningEnabled) _group(null, [_item('وقت الإشعار', time, _pickTime)]),
-          _toggle('شاشة القفل', 'التاريخ القبطي ورسالة اليوم في إشعار هادئ', settings.lockNotification, (v) {
-            settings.lockNotification = v;
-            widget.onSettingsChanged();
-          }),
-          _label('التحديثات'),
-          _toggle('تحديث تلقائي من GitHub', 'يفحص النسخ الجديدة كل ساعة تقريباً حتى والتطبيق مقفول', settings.autoUpdate, (v) {
-            settings.autoUpdate = v;
-            _pushUpdateOptions();
-          }),
-          if (settings.autoUpdate) ...[
-            _toggle('تنزيل وتركيب في الخلفية', 'أول ما تنزل نسخة جديدة تتنزّل لوحدها وتتركّب لما التطبيق يبقى مقفول ومفيش صوت شغال. لو النظام طلب موافقة بيطلع إشعار «التحديث جاهز»', settings.bgInstall, (v) async {
-              settings.bgInstall = v;
-              _pushUpdateOptions();
-              if (v && !await NativeBridge.canInstallPackages()) {
-                // لازم إذن «تثبيت التطبيقات من هذا المصدر» مرة واحدة
-                await NativeBridge.openInstallSettings();
-              }
-            }),
-            if (settings.bgInstall)
-              _toggle('على الواي فاي بس', 'النسخة حوالي ١١٠ ميجا. لو مقفول بينزّل على بيانات الموبايل كمان', settings.updateWifiOnly, (v) {
-                settings.updateWifiOnly = v;
-                _pushUpdateOptions();
-              }),
-            _toggle('تضمين النسخ التجريبية', 'نسخ من فروع التطوير قبل ما تتدمج في الرئيسية', settings.betaUpdates, (v) {
-              settings.betaUpdates = v;
-              _pushUpdateOptions();
-              Updater.instance.check(force: true);
-            }),
-          ],
-          _group(null, [_updateItem()]),
-          _label('تذكير الصلاة'),
-          for (final h in prayerHours) _hourRow(h),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-            child: Text('الضغط على الإشعار بيفتح الصلاة. التذكير ممكن يتأخر دقايق قليلة لتوفير البطارية.',
-                style: TextStyle(fontSize: 11, height: 1.5, color: c.textFaint)),
-          ),
+      ];
+
+  List<Widget> _notify() {
+    final c = context.colors;
+    final time = _fmt(settings.morningMinutes);
+    return [
           _label('قراءة الكتاب المقدس'),
           const BibleReminderSettings(),
           _label('آية اليوم'),
@@ -295,7 +336,58 @@ class _MoreScreenState extends State<MoreScreen> {
                 Reminders.sync();
               }),
             ]),
-          _label('الكتاب المقدس بدون إنترنت'),
+      _label('الصلاة'),
+          _group(null, [for (final h in prayerHours) _hourRow(h)]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+            child: Text('الضغط على الإشعار بيفتح الصلاة. التذكير ممكن يتأخر دقايق قليلة لتوفير البطارية.',
+                style: TextStyle(fontSize: 11, height: 1.5, color: c.textFaint)),
+          ),
+
+      _label('الرسائل'),
+          _toggle('رسالة الصباح', 'إشعار يومي برسالة اليوم', settings.morningEnabled, (v) {
+            settings.morningEnabled = v;
+            NativeBridge.scheduleMorning(v, settings.morningMinutes);
+          }),
+          if (settings.morningEnabled) _group(null, [_item('وقت الإشعار', time, _pickTime)]),
+          _toggle('شاشة القفل', 'التاريخ القبطي ورسالة اليوم في إشعار هادئ', settings.lockNotification, (v) {
+            settings.lockNotification = v;
+            widget.onSettingsChanged();
+          }),
+    ];
+  }
+
+  List<Widget> _updates() => [
+          _toggle('تحديث تلقائي من GitHub', 'يفحص النسخ الجديدة كل ساعة تقريباً حتى والتطبيق مقفول', settings.autoUpdate, (v) {
+            settings.autoUpdate = v;
+            _pushUpdateOptions();
+          }),
+          if (settings.autoUpdate) ...[
+            _toggle('تنزيل وتركيب في الخلفية', 'أول ما تنزل نسخة جديدة تتنزّل لوحدها وتتركّب لما التطبيق يبقى مقفول ومفيش صوت شغال. لو النظام طلب موافقة بيطلع إشعار «التحديث جاهز»', settings.bgInstall, (v) async {
+              settings.bgInstall = v;
+              _pushUpdateOptions();
+              if (v && !await NativeBridge.canInstallPackages()) {
+                // لازم إذن «تثبيت التطبيقات من هذا المصدر» مرة واحدة
+                await NativeBridge.openInstallSettings();
+              }
+            }),
+            if (settings.bgInstall)
+              _toggle('على الواي فاي بس', 'النسخة حوالي ١١٠ ميجا. لو مقفول بينزّل على بيانات الموبايل كمان', settings.updateWifiOnly, (v) {
+                settings.updateWifiOnly = v;
+                _pushUpdateOptions();
+              }),
+            _toggle('تضمين النسخ التجريبية', 'نسخ من فروع التطوير قبل ما تتدمج في الرئيسية', settings.betaUpdates, (v) {
+              settings.betaUpdates = v;
+              _pushUpdateOptions();
+              Updater.instance.check(force: true);
+            }),
+          ],
+          _group(null, [_updateItem()]),
+      ];
+
+  List<Widget> _offlineList() {
+    final c = context.colors;
+    return [
           _group(null, [
             if (_progress != null)
               Padding(
@@ -315,10 +407,29 @@ class _MoreScreenState extends State<MoreScreen> {
               _item(_downloadError ?? 'تحميل الكتاب كاملاً', 'حوالي ٢٫٤ ميجا • يتيح القراءة والبحث بدون إنترنت', _download),
           ]),
           const SizedBox(height: 16),
-          Text(
-            'النصوص: ترجمة فاندايك (bolls.life) • القطمارس والسنكسار: katameros.app • العظات: popeshenouda.org.eg • الصور: ويكيبيديا',
-            style: TextStyle(fontSize: 11, height: 1.6, color: c.textFaint),
-          ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = widget.page;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => ListView(
+        padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, 24),
+        children: [
+          if (page == null)
+            ..._home(context)
+          else ...[
+            ScreenHeader(pageTitles[page] ?? 'الإعدادات', onBack: widget.onBack),
+            ...switch (page) {
+              'look' => _look(),
+              'notify' => _notify(),
+              'sound' => _sound(),
+              'updates' => _updates(),
+              _ => _offlineList(),
+            },
+          ],
         ],
       ),
     );

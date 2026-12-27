@@ -166,6 +166,11 @@ class BibleMapOverlay extends SubScreen {
   const BibleMapOverlay();
 }
 
+class SettingsPageOverlay extends SubScreen {
+  const SettingsPageOverlay(this.page);
+  final String page;
+}
+
 class SettingsOverlay extends SubScreen {
   const SettingsOverlay();
 }
@@ -724,6 +729,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
   /// زرار الإعدادات العائم بيظهر في كل مكان إلا في الإعدادات نفسها وشاشات القراءة الكاملة.
   bool _showGear(SubScreen? top) => switch (top) {
         SettingsOverlay() ||
+        SettingsPageOverlay() ||
         ChapterOverlay() ||
         StudyReaderOverlay() ||
         TasbehaReaderOverlay() ||
@@ -783,8 +789,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
         ReadingPlanOverlay(:final plan) =>
           ReadingPlanScreen(plan: plan, onBack: _back, onOpenChapter: (ref) => _open(ChapterOverlay(ref))),
         BibleMapOverlay() => BibleMapScreen(onBack: _back, onVerse: (r) => _open(ChapterOverlay(r)), onOpenCommentary: _openChapterCommentary),
+        SettingsPageOverlay(:final page) => MoreScreen(
+            page: page,
+            onBack: _back,
+            onOpenPage: (_) {},
+            onOpenIntro: () => setState(() => _intro = true),
+            onOpenFavorites: () => _open(const FavoritesOverlay()),
+            onOpenJournal: () => _open(const JournalOverlay()),
+            onOpenSummary: () => _open(const YearSummaryOverlay()),
+            onOpenEasy: () => _open(const EasyOverlay()),
+            onOpenReadingPlans: () => _open(const ReadingPlansOverlay()),
+            onSettingsChanged: () {
+              widget.onThemeChanged();
+              _syncWidgets();
+            },
+          ),
         SettingsOverlay() => MoreScreen(
             onBack: _back,
+            onOpenPage: (p) => _open(SettingsPageOverlay(p)),
             onOpenIntro: () => setState(() => _intro = true),
             onOpenFavorites: () => _open(const FavoritesOverlay()),
             onOpenJournal: () => _open(const JournalOverlay()),
