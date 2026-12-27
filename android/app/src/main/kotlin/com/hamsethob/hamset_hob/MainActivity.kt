@@ -138,6 +138,7 @@ class MainActivity : AudioServiceActivity() {
                         AppUpdates.openInstallSettings(ctx)
                         result.success(null)
                     }
+                    "installStatus" -> result.success(AppUpdates.lastStatus(ctx))
                     "installApk" -> result.success(AppUpdates.install(this@MainActivity, call.argument<String>("path") ?: ""))
                     "takeLaunchUpdate" -> {
                         result.success(launchUpdate)

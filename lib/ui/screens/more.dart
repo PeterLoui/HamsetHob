@@ -95,6 +95,16 @@ class _MoreScreenState extends State<MoreScreen> {
   /// صف التحديث: فحص يدوي، أو النسخة الجديدة لو لقيناها.
   void _pushUpdateOptions() => NativeBridge.setUpdateOptions(settings.autoUpdate, settings.betaUpdates, auto: settings.bgInstall, wifiOnly: settings.updateWifiOnly);
 
+  /// آخر نتيجة تركيب (من أندرويد): بتفيد لو التحديث قفل من غير ما يتركّب، عشان نعرف السبب.
+  Widget _installStatus() => FutureBuilder<String>(
+        future: NativeBridge.installStatus(),
+        builder: (context, snap) {
+          final t = snap.data ?? '';
+          if (t.isEmpty) return const SizedBox.shrink();
+          return _item('آخر محاولة تركيب', t, () => setState(() {}));
+        },
+      );
+
   Widget _updateItem() {
     final up = Updater.instance;
     return ListenableBuilder(
@@ -382,7 +392,7 @@ class _MoreScreenState extends State<MoreScreen> {
               Updater.instance.check(force: true);
             }),
           ],
-          _group(null, [_updateItem()]),
+          _group(null, [_updateItem(), _installStatus()]),
       ];
 
   List<Widget> _offlineList() {

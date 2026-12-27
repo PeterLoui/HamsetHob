@@ -55,6 +55,27 @@ object AppUpdates {
             .putBoolean("auto", auto).putBoolean("wifi_only", wifiOnly).apply()
     }
 
+    /**
+     * فيه جلسة تركيب مستنية موافقتك دلوقتي؟ (آخر ١٠ دقايق). لو أيوه، ما نفتحش جلسة تانية للنسخة نفسها:
+     * جلسة تانية بتخلّي شاشة الموافقة الأولى تختفي، وده كان بيحصل لما التطبيق يروح للخلفية وانت بتضغط «تحديث».
+     */
+    fun pendingActive(ctx: Context): Boolean {
+        val t = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("pending_since", 0)
+        return t > 0 && System.currentTimeMillis() - t < 10L * 60 * 1000
+    }
+
+    fun setPending(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("pending_since", if (on) System.currentTimeMillis() else 0).apply()
+    }
+
+    /** آخر نتيجة تركيب، بتظهر في الإعدادات عشان نعرف سبب أي فشل. */
+    fun recordStatus(ctx: Context, text: String) {
+        val t = java.text.SimpleDateFormat("d/M HH:mm", java.util.Locale.US).format(java.util.Date())
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("last_install", "$t · $text").apply()
+    }
+
+    fun lastStatus(ctx: Context): String = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("last_install", "") ?: ""
+
     /** التطبيق قدّام المستخدم (مش هنركّب فوقه وهو شغال). */
     @Volatile var foreground = false
 
@@ -267,7 +288,7 @@ object AppUpdates {
             p.edit().remove("ready_path").remove("ready_build").apply()
             return
         }
-        if (foreground || !canInstall(ctx)) return
+        if (foreground || !canInstall(ctx) || pendingActive(ctx)) return
         val am = ctx.getSystemService(AudioManager::class.java)
         if (am != null && am.isMusicActive) return
         if (p.getLong("tried", 0) >= build) return
@@ -288,6 +309,11 @@ object AppUpdates {
     /** يفتح جلسة تركيب بالملف. "started" أو "error:سبب". USER_ACTION_NOT_REQUIRED لأندرويد ١٢+ (التركيب بدون موافقة لو النظام سمح). */
     private fun commit(ctx: Context, file: File): String = try {
         val installer = ctx.packageManager.packageInstaller
+        // جلسات قديمة معلّقة (رفضتها أو اتقفلت): نلغيها عشان ماتتعارضش مع الجديدة
+        try {
+            for (info in installer.mySessions) installer.abandonSession(info.sessionId)
+        } catch (_: Exception) {
+        }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(ctx.packageName)
         if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -305,10 +331,14 @@ object AppUpdates {
                 Intent(ctx, InstallReceiver::class.java).setAction(INSTALL_ACTION),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
             )
+            setPending(ctx, true)
             session.commit(result.intentSender)
         }
+        recordStatus(ctx, "بدأ التركيب")
         "started"
     } catch (e: Exception) {
+        setPending(ctx, false)
+        recordStatus(ctx, "تعذّر فتح التركيب: ${e.message ?: e.javaClass.simpleName}")
         "error:${e.message ?: e.javaClass.simpleName}"
     }
 
@@ -350,8 +380,11 @@ object AppUpdates {
 /** نتيجة التركيب: شاشة الموافقة بتتفتح من هنا، والفشل بيظهر برسالة. */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+        val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                AppUpdates.recordStatus(context, "مستني موافقتك")
                 val confirm = if (Build.VERSION.SDK_INT >= 33) {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 } else {
@@ -368,12 +401,20 @@ class InstallReceiver : BroadcastReceiver() {
                     AppUpdates.notifyConfirm(context, confirm)
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> {}
-            else -> Toast.makeText(
-                context,
-                "تعذّر تركيب التحديث: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""}",
-                Toast.LENGTH_LONG,
-            ).show()
+            PackageInstaller.STATUS_SUCCESS -> {
+                AppUpdates.setPending(context, false)
+                AppUpdates.recordStatus(context, "اتركّب بنجاح")
+            }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                // أنت رفضت أو قفلت شاشة الموافقة (أو اتلغت بجلسة تانية): من غير رسالة مزعجة
+                AppUpdates.setPending(context, false)
+                AppUpdates.recordStatus(context, "اتلغى (رفض أو إغلاق شاشة الموافقة)")
+            }
+            else -> {
+                AppUpdates.setPending(context, false)
+                AppUpdates.recordStatus(context, "فشل ($status): $msg")
+                Toast.makeText(context, "تعذّر تركيب التحديث: $msg", Toast.LENGTH_LONG).show()
+            }
         }
     }
 }

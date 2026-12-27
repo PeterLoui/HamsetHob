@@ -86,6 +86,15 @@ class NativeBridge {
   static Future<bool> canInstallPackages() => _ask('canInstallPackages', {});
   static Future<void> openInstallSettings() => _call('openInstallSettings', {});
 
+  /// آخر نتيجة تركيب تحديث (نص بسيط، فاضي لو لسه ماحصلش).
+  static Future<String> installStatus() async {
+    try {
+      return await _channel.invokeMethod<String>('installStatus') ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// يسلّم الـ APK للنظام يركّبه: 'started' أو 'needs_permission' أو 'error:…'.
   static Future<String> installApk(String path) async {
     try {
