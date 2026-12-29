@@ -271,7 +271,7 @@ class ReadingProgress extends ChangeNotifier {
 class Favorites extends ChangeNotifier {
   Favorites._(this._prefs) {
     final raw = jsonDecode(_prefs.getString('favorites') ?? '[]') as List;
-    items.addAll(raw.map((o) => Favorite(VerseRef(o['b'] as int, o['c'] as int, o['v'] as int), o['t'] as String)));
+    items.addAll(raw.map((o) => Favorite(VerseRef(o['b'] as int, o['c'] as int, o['v'] as int), cleanVerse(o['t'] as String))));
   }
   final SharedPreferences _prefs;
   final items = <Favorite>[];

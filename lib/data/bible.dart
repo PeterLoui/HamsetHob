@@ -74,7 +74,17 @@ final List<Book> books = [
   for (var i = 0; i < _bookData.length; i++) Book(i + 1, _bookData[i][0] as String, _bookData[i][1] as int),
 ];
 
-String cleanVerse(String raw) => raw.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+/// ينضّف نص الآية من وسوم HTML ومن رموز تالفة في المصدر (bolls.life، ترجمة SVD بالتشكيل):
+/// - ÷ (٣٠ مرة، زي «حَق÷» في فيلبي ٤:٨) و¾ (مرة) و E (٥ مرات، زي «طَبِيبE»): دي تنوين وشدّة اتبوّظوا في البيانات نفسها، فبنشيلها.
+///   (التشكيل بيفضل ناقص حرف في الكلمات دي، لكن النص مقروء. ما بنخمّنش حركة مش متأكدين منها.)
+/// - P (١١٩ مرة في رسالة بطرس الأولى/الثانية): علامة فقرة مش جزء من النص.
+/// - الواصلة الناعمة (غير مرئية)، وبتبوّظ البحث.
+String cleanVerse(String raw) => raw
+    .replaceAll(RegExp(r'<[^>]+>'), '')
+    .replaceAll(RegExp('[÷¾\u00AD]'), '')
+    .replaceAll(RegExp('[PE]'), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
 /// الكتاب المقدس (ترجمة فاندايك SVD) عبر bolls.life، مع نسخة كاملة اختيارية على الجهاز.
 class BibleRepository {

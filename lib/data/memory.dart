@@ -23,7 +23,7 @@ class MemoryVerse {
 
   factory MemoryVerse.fromJson(Map<String, dynamic> o) => MemoryVerse(
         ref: VerseRef(o['b'] as int, o['c'] as int, o['v'] as int),
-        text: o['t'] as String,
+        text: cleanVerse(o['t'] as String), // آيات اتحفظت قبل تنضيف رموز المصدر التالفة
         box: o['x'] as int,
         due: DateTime.parse(o['d'] as String),
         added: DateTime.parse(o['a'] as String),
