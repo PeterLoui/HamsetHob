@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'verse_fixes.dart';
 import '../core/coptic.dart';
 import '../core/season.dart';
 import 'net.dart';
@@ -113,7 +114,7 @@ class BibleRepository {
     final db = await _database();
     final rows = await db.query('verses',
         columns: ['verse', 'text'], where: 'book = ? AND chapter = ?', whereArgs: [book, chapter], orderBy: 'verse');
-    if (rows.isNotEmpty) return [for (final r in rows) Verse(r['verse'] as int, r['text'] as String)];
+    if (rows.isNotEmpty) return [for (final r in rows) Verse(r['verse'] as int, fixVerse(book, chapter, r['verse'] as int, r['text'] as String))];
 
     final prefs = await SharedPreferences.getInstance();
     final cacheKey = 'chapter_$book:$chapter';
@@ -123,7 +124,7 @@ class BibleRepository {
       await prefs.setString(cacheKey, json);
     }
     final list = jsonDecode(json) as List;
-    return [for (final o in list) Verse(o['verse'] as int, cleanVerse(o['text'] as String))];
+    return [for (final o in list) Verse(o['verse'] as int, fixVerse(book, chapter, o['verse'] as int, o['text'] as String))];
   }
 
   /// رسالة اليوم: آية عشوائية من العهدين، ثابتة طوال اليوم ما لم يُطلب غيرها.
@@ -135,7 +136,7 @@ class BibleRepository {
     if (!forceNew && saved != null) {
       final o = jsonDecode(saved) as Map<String, dynamic>;
       if (o['date'] == day) {
-        return DailyVerse(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), o['text'] as String);
+        return DailyVerse(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), fixVerse(o['book'] as int, o['chapter'] as int, o['verse'] as int, o['text'] as String));
       }
     }
     // في صوم الميلاد رسالة اليوم من نبوات الميلاد وبشارته (وزرار «رسالة أخرى» بيتنقّل بينها)
@@ -202,7 +203,7 @@ class BibleRepository {
           limit: 300);
       return [
         for (final r in rows)
-          SearchHit(VerseRef(r['book'] as int, r['chapter'] as int, r['verse'] as int), r['text'] as String)
+          SearchHit(VerseRef(r['book'] as int, r['chapter'] as int, r['verse'] as int), fixVerse(r['book'] as int, r['chapter'] as int, r['verse'] as int, r['text'] as String))
       ];
     }
     final json = await getJson('https://bolls.life/v2/find/$_translation?search=${Uri.encodeQueryComponent(q)}'
@@ -211,7 +212,7 @@ class BibleRepository {
     return [
       for (final o in results)
         if ((o['book'] as int) <= 66)
-          SearchHit(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), cleanVerse(o['text'] as String))
+          SearchHit(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), fixVerse(o['book'] as int, o['chapter'] as int, o['verse'] as int, o['text'] as String))
     ];
   }
 
@@ -231,7 +232,7 @@ class BibleRepository {
       for (final o in list) {
         final book = o['book'] as int;
         if (book < 1 || book > 66) continue;
-        final text = cleanVerse(o['text'] as String);
+        final text = fixVerse(book, o['chapter'] as int, o['verse'] as int, o['text'] as String);
         batch.insert(
           'verses',
           {'book': book, 'chapter': o['chapter'], 'verse': o['verse'], 'text': text, 'plain': normalizeArabic(text)},

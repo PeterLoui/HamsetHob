@@ -36,6 +36,7 @@ flutter:
         - asset: assets/fonts/NotoSansCoptic-Regular.ttf
   assets:
     - assets/agpeya.json
+    - assets/svd_fixes.json
     - assets/agpeya_LICENSE.txt
     - assets/pope_shenouda.png
     - assets/coptic_cross.png

@@ -6,6 +6,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'audio/radio_player.dart';
 import 'data/books.dart';
 import 'data/reading_habit.dart';
+import 'data/verse_fixes.dart';
 import 'data/journal.dart';
 import 'data/memory.dart';
 import 'data/prayers.dart' show stations;
@@ -38,6 +39,7 @@ Future<void> main() async {
     fastForwardInterval: const Duration(seconds: 30),
     rewindInterval: const Duration(seconds: 30),
   );
+  await VerseFixes.load(); // قبل أي حاجة بتقرا آيات محفوظة
   await AppSettings.load();
   await Favorites.load();
   await BibleMarks.load();

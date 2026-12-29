@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/coptic.dart';
 import 'bible.dart';
+import 'verse_fixes.dart';
 
 /// آية بتتحفظ: صندوقها (٠–٦) بيحدد بعد كام يوم تتراجع، وكل مراجعة صح بتطلّعها صندوق.
 class MemoryVerse {
@@ -23,7 +24,7 @@ class MemoryVerse {
 
   factory MemoryVerse.fromJson(Map<String, dynamic> o) => MemoryVerse(
         ref: VerseRef(o['b'] as int, o['c'] as int, o['v'] as int),
-        text: cleanVerse(o['t'] as String), // آيات اتحفظت قبل تنضيف رموز المصدر التالفة
+        text: fixVerse(o['b'] as int, o['c'] as int, o['v'] as int, o['t'] as String), // آيات اتحفظت قبل تصحيح رموز المصدر التالفة
         box: o['x'] as int,
         due: DateTime.parse(o['d'] as String),
         added: DateTime.parse(o['a'] as String),

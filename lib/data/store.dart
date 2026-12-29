@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'bible.dart';
+import 'verse_fixes.dart';
 
 enum ThemeChoice {
   system('تلقائي'),
@@ -271,7 +272,7 @@ class ReadingProgress extends ChangeNotifier {
 class Favorites extends ChangeNotifier {
   Favorites._(this._prefs) {
     final raw = jsonDecode(_prefs.getString('favorites') ?? '[]') as List;
-    items.addAll(raw.map((o) => Favorite(VerseRef(o['b'] as int, o['c'] as int, o['v'] as int), cleanVerse(o['t'] as String))));
+    items.addAll(raw.map((o) => Favorite(VerseRef(o['b'] as int, o['c'] as int, o['v'] as int), fixVerse(o['b'] as int, o['c'] as int, o['v'] as int, o['t'] as String))));
   }
   final SharedPreferences _prefs;
   final items = <Favorite>[];
