@@ -26,6 +26,7 @@ import java.time.ZoneId
 object Reminders {
     private const val PREFS = "hamset_reminders"
     private const val CHANNEL = "reminders"
+    private const val CHANNEL_NEW_YEAR = "new_year_bell"
     const val EXTRA_PRAYER = "prayer"
 
     /** القايمة من Flutter: بتتحفظ وبتتجدول، والتذكيرات اللي اتشالت بتتلغي. */
@@ -41,6 +42,7 @@ object Reminders {
                 (m["at"] as? Number)?.let { put("at", it.toLong()) }
                 (m["prayer"] as? String)?.let { put("prayer", it) }
                 if (m["skipIfRead"] == true) put("skipIfRead", true)
+                (m["sound"] as? String)?.let { put("sound", it) }
             })
         }
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -92,6 +94,7 @@ object Reminders {
             intent.putExtra("body", o.optString("body"))
             if (o.has("prayer")) intent.putExtra(EXTRA_PRAYER, o.getString("prayer"))
             if (o.optBoolean("skipIfRead", false)) intent.putExtra("skipIfRead", true)
+            if (o.has("sound")) intent.putExtra("sound", o.getString("sound"))
         }
         return PendingIntent.getBroadcast(ctx, id, intent, flag or PendingIntent.FLAG_IMMUTABLE)
     }
@@ -129,10 +132,25 @@ object Reminders {
         }
     }
 
-    fun show(ctx: Context, id: Int, title: String, body: String, prayer: String?) {
+    fun show(ctx: Context, id: Int, title: String, body: String, prayer: String?, sound: String? = null) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 33 && !nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "تذكير الصلاة والأعياد والقراءة", NotificationManager.IMPORTANCE_DEFAULT))
+        // رنّة جرس رأس السنة: قناة لوحدها (صوت القناة في أندرويد بيتثبّت أول ما تتعمل)
+        val channel = if (sound == "newyear") {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_NEW_YEAR, "جرس رأس السنة", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(
+                        Uri.parse("android.resource://${ctx.packageName}/${R.raw.new_year_bell}"),
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                },
+            )
+            CHANNEL_NEW_YEAR
+        } else CHANNEL
         val open = PendingIntent.getActivity(
             ctx, id,
             Intent(ctx, MainActivity::class.java).apply {
@@ -141,7 +159,7 @@ object Reminders {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = Notification.Builder(ctx, CHANNEL)
+        val n = Notification.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_cross)
             .setContentTitle(title)
             .setContentText(body)
@@ -169,6 +187,7 @@ class ReminderReceiver : BroadcastReceiver() {
             intent.getStringExtra("title") ?: "",
             intent.getStringExtra("body") ?: "",
             intent.getStringExtra(Reminders.EXTRA_PRAYER),
+            intent.getStringExtra("sound"),
         )
         Reminders.reschedule(context, id)
     }

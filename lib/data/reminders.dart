@@ -86,6 +86,7 @@ class Reminders {
           'body': 'اختار آية سنتك واكتب نيتك',
           'at': ny.millisecondsSinceEpoch,
           'prayer': 'newyear',
+          'sound': 'newyear', // رنّة جرس رأس السنة
         });
       }
     }
