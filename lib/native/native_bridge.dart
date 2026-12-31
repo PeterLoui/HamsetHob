@@ -106,6 +106,26 @@ class NativeBridge {
     }
   }
 
+  /// يبدأ تنزيل التحديث في الخلفية (بيكمّل حتى لو التطبيق اتقفل) وبيفتح التركيب لما يخلص: 'started' أو 'needs_permission' أو 'error:…'.
+  static Future<String> startUpdateDownload({required int build, required String name, required String url, required int size, String? sha}) async {
+    try {
+      return await _channel.invokeMethod<String>('startUpdateDownload', {'build': build, 'name': name, 'url': url, 'size': size, 'sha': sha}) ?? 'error:';
+    } on MissingPluginException {
+      return 'error:unsupported';
+    } on PlatformException catch (e) {
+      return 'error:${e.message}';
+    }
+  }
+
+  /// حالة التنزيل: 'idle' أو 'downloading:٪' أو 'ready' أو 'failed'.
+  static Future<String> updateDownloadState() async {
+    try {
+      return await _channel.invokeMethod<String>('updateDownloadState') ?? 'idle';
+    } catch (_) {
+      return 'idle';
+    }
+  }
+
   /// فتح التطبيق من إشعار «نسخة جديدة».
   static Future<bool> takeLaunchUpdate() => _ask('takeLaunchUpdate', {});
   static void Function()? onOpenUpdate;

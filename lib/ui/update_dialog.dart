@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
 import '../core/coptic.dart';
 import '../data/updater.dart';
+import '../native/native_bridge.dart';
 import 'theme.dart';
 
 /// شاشة التحديث: ملاحظات النسخة، تنزيل بشريط تقدّم، وبعدها شاشة التركيب بتاعة النظام.
@@ -28,29 +30,59 @@ class _UpdateDialog extends StatefulWidget {
 class _UpdateDialogState extends State<_UpdateDialog> {
   _Phase _phase = _Phase.ask;
   double _progress = 0;
-  String? _path;
-  bool _cancelled = false;
 
+  Timer? _poll;
+
+  @override
+  void dispose() {
+    _poll?.cancel(); // قفل النافذة مابيوقفش التنزيل: ده شغال في النظام
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // لو التنزيل شغال من قبل (من الخلفية أو من نافذة قفلتها)، نكمّل نعرض تقدّمه
+    NativeBridge.updateDownloadState().then((st) {
+      if (!mounted || !st.startsWith('downloading')) return;
+      setState(() => _phase = _Phase.downloading);
+      _watch();
+    });
+  }
+
+  /// التنزيل بيتم في الخلفية عن طريق النظام، فبيكمّل حتى لو النافذة اتقفلت أو التطبيق اتقفل. النافذة بس بتتابعه.
   Future<void> _go() async {
     setState(() {
       _phase = _Phase.downloading;
       _progress = 0;
     });
-    try {
-      final path = _path ??= await Updater.instance.download(widget.info, (p) {
-        if (mounted) setState(() => _progress = p);
-      });
-      if (_cancelled || !mounted) return;
-      final r = await Updater.instance.install(path);
-      if (!mounted) return;
-      setState(() => _phase = switch (r) {
-            InstallResult.started => _Phase.installing,
-            InstallResult.needsPermission => _Phase.needsPermission,
-            InstallResult.failed => _Phase.failed,
-          });
-    } catch (_) {
-      if (mounted) setState(() => _phase = _Phase.failed);
+    final u = widget.info;
+    final r = await NativeBridge.startUpdateDownload(build: u.build, name: u.version, url: u.apkUrl, size: u.size, sha: u.sha256);
+    if (!mounted) return;
+    if (r == 'needs_permission') {
+      setState(() => _phase = _Phase.needsPermission);
+    } else if (r != 'started') {
+      setState(() => _phase = _Phase.failed);
+    } else {
+      _watch();
     }
+  }
+
+  void _watch() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(milliseconds: 800), (_) async {
+      final st = await NativeBridge.updateDownloadState();
+      if (!mounted) return;
+      if (st.startsWith('downloading:')) {
+        setState(() => _progress = (int.tryParse(st.substring(12)) ?? 0) / 100);
+      } else if (st == 'ready') {
+        _poll?.cancel();
+        setState(() => _phase = _Phase.installing);
+      } else if (st == 'failed') {
+        _poll?.cancel();
+        setState(() => _phase = _Phase.failed);
+      }
+    });
   }
 
   void _later() {
@@ -76,13 +108,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             LinearProgressIndicator(value: _progress > 0 ? _progress : null, color: c.live, backgroundColor: c.text.withValues(alpha: .12)),
           ]),
           null,
-          (
-            'إلغاء',
-            () {
-              _cancelled = true;
-              Navigator.pop(context);
-            }
-          ),
+          ('إخفاء (التنزيل بيكمّل في الخلفية)', () => Navigator.pop(context)),
         ),
       _Phase.needsPermission => (
           Text('فتحنا إعدادات «تثبيت التطبيقات من هذا المصدر». اسمح لهمسة حب، وارجع واضغط «تحديث» تاني.',
@@ -91,7 +117,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           ('إغلاق', () => Navigator.pop(context)),
         ),
       _Phase.installing => (
-          Text('ظهرت شاشة التركيب. وافق عليها وهيتحدّث التطبيق ويتفتح من جديد.', style: TextStyle(height: 1.6, color: c.textSoft)),
+          Text('التنزيل خلص. هتظهر شاشة التركيب، وافق عليها وهيتحدّث التطبيق ويتفتح من جديد.', style: TextStyle(height: 1.6, color: c.textSoft)),
           null,
           ('إغلاق', () => Navigator.pop(context)),
         ),

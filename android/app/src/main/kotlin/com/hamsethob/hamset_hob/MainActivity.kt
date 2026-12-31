@@ -139,6 +139,17 @@ class MainActivity : AudioServiceActivity() {
                         result.success(null)
                     }
                     "installStatus" -> result.success(AppUpdates.lastStatus(ctx))
+                    "startUpdateDownload" -> result.success(
+                        AppUpdates.startUserDownload(
+                            this@MainActivity,
+                            (call.argument<Number>("build")?.toLong() ?: 0L),
+                            call.argument<String>("name") ?: "",
+                            call.argument<String>("url") ?: "",
+                            (call.argument<Number>("size")?.toLong() ?: 0L),
+                            call.argument<String>("sha"),
+                        ),
+                    )
+                    "updateDownloadState" -> result.success(AppUpdates.downloadState(ctx))
                     "installApk" -> result.success(AppUpdates.install(this@MainActivity, call.argument<String>("path") ?: ""))
                     "takeLaunchUpdate" -> {
                         result.success(launchUpdate)

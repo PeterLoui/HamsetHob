@@ -192,7 +192,7 @@ object AppUpdates {
     private fun updatesDir(ctx: Context): File = (ctx.getExternalFilesDir("updates") ?: File(ctx.cacheDir, "updates")).also { it.mkdirs() }
 
     /** بيرجّع true لو فيه تنزيل شغال أو جاهز للنسخة دي (يعني مايحتاجش إشعار)، false لو مقدرناش نبدأ. */
-    private fun startDownload(ctx: Context, build: Long, name: String, url: String, size: Long, sha: String?): Boolean {
+    private fun startDownload(ctx: Context, build: Long, name: String, url: String, size: Long, sha: String?, explicit: Boolean = false): Boolean {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         // جاهز؟
@@ -223,7 +223,7 @@ object AppUpdates {
                 .setDestinationInExternalFilesDir(ctx, "updates", file)
                 .setAllowedOverRoaming(false)
                 .setAllowedNetworkTypes(
-                    if (p.getBoolean("wifi_only", true)) DownloadManager.Request.NETWORK_WIFI
+                    if (!explicit && p.getBoolean("wifi_only", true)) DownloadManager.Request.NETWORK_WIFI
                     else DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE,
                 )
             val id = dm.enqueue(req)
@@ -288,13 +288,58 @@ object AppUpdates {
             p.edit().remove("ready_path").remove("ready_build").apply()
             return
         }
-        if (foreground || !canInstall(ctx) || pendingActive(ctx)) return
+        // المستخدم ضغط «تحديث» بنفسه: نركّب أول ما التنزيل يخلص حتى لو التطبيق مفتوح أو فيه صوت
+        val user = p.getLong("user_build", 0) == build
+        if ((foreground && !user) || !canInstall(ctx) || pendingActive(ctx)) return
         val am = ctx.getSystemService(AudioManager::class.java)
-        if (am != null && am.isMusicActive) return
+        if (!user && am != null && am.isMusicActive) return
         if (p.getLong("tried", 0) >= build) return
         p.edit().putLong("tried", build).apply()
         val r = commit(ctx, f)
         if (r != "started") notifyAvailable(ctx, p.getString("dl_name", "") ?: "")
+    }
+
+    /**
+     * المستخدم ضغط «تحديث الآن»: التنزيل بيتم في الخلفية عن طريق النظام (DownloadManager)، فبيكمّل حتى لو قفل النافذة أو خرج من التطبيق،
+     * وأول ما يخلص بيتفتح التركيب. "started" أو "needs_permission" (فتحنا إعداد «تثبيت من هذا المصدر») أو "error:سبب".
+     */
+    fun startUserDownload(activity: Activity, build: Long, name: String, url: String, size: Long, sha: String?): String {
+        val ctx = activity.applicationContext
+        if (!url.startsWith("https://")) return "error:url"
+        if (!canInstall(ctx)) {
+            openInstallSettings(ctx)
+            return "needs_permission"
+        }
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        p.edit().putLong("user_build", build).putLong("tried", 0).putInt("dl_fails", 0).apply()
+        return if (startDownload(ctx, build, name, url, size, sha, explicit = true)) "started" else "error:download"
+    }
+
+    /** حالة تنزيل التحديث: "idle" أو "downloading:٠..١٠٠" أو "ready" أو "failed". */
+    fun downloadState(ctx: Context): String {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val build = p.getLong("user_build", 0)
+        if (build == 0L || build <= installedBuild(ctx)) return "idle"
+        val ready = p.getString("ready_path", null)
+        if (p.getLong("ready_build", 0) == build && ready != null && File(ready).exists()) return "ready"
+        if (p.getLong("dl_build", 0) != build) return "idle"
+        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        return try {
+            dm.query(DownloadManager.Query().setFilterById(p.getLong("dl_id", -1))).use { c ->
+                if (!c.moveToFirst()) return "idle"
+                when (c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                    DownloadManager.STATUS_FAILED -> "failed"
+                    DownloadManager.STATUS_SUCCESSFUL -> if (p.getInt("dl_fails", 0) > 0) "failed" else "downloading:100"
+                    else -> {
+                        val got = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).let { if (it > 0) it else p.getLong("dl_size", 0) }
+                        "downloading:${if (total > 0) (got * 100 / total).toInt().coerceIn(0, 99) else 0}"
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            "idle"
+        }
     }
 
     /** يمسح نسخ قديمة بعد ما التطبيق يتحدّث. */
