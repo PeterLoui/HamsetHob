@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../audio/audio_levels.dart';
 import '../../audio/radio_player.dart';
 import '../../core/coptic.dart';
+import '../../data/tasbeha_habits.dart';
 import '../../data/bible.dart';
 import '../../data/image_search.dart';
 import '../../data/journal.dart';
@@ -291,6 +292,23 @@ class _MoreScreenState extends State<MoreScreen> {
           const SizedBox(height: 10),
           _readingSize(),
           _toggle('القبطي المعرّب', 'يظهر في مربع منفصل تحت العربي في الخولاجي والتسبحة', settings.showCoptic, (v) => settings.showCoptic = v),
+          _label('التسبحة'),
+          ListenableBuilder(
+            listenable: TasbehaHabits.instance,
+            builder: (context, _) {
+              final h = TasbehaHabits.instance;
+              return Column(children: [
+                _toggle('اقتراح اللحن التالي', 'في آخر اللحن يظهر لك اللحن اللي بتروحله عادةً بعده. بيتعلّم من قراءتك على جهازك بس', h.suggestOn, (v) => h.suggestOn = v),
+                _group(null, [
+                  _item('مسح الترتيب اللي اتعلمه', h.learned == 0 ? 'لسه ماتعلّمش حاجة' : 'اتعلّم ${ar(h.learned)} انتقال. المسح مابيلمسش ترتيباتك المحفوظة', () async {
+                    if (h.learned == 0) return;
+                    h.clearLearned();
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اتمسح اللي اتعلّمه')));
+                  }),
+                ]),
+              ]);
+            },
+          ),
       ];
 
   List<Widget> _sound() => [

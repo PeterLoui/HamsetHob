@@ -31,6 +31,8 @@ import 'update_dialog.dart';
 import 'screens/journal.dart';
 import 'snow.dart';
 import 'splash.dart';
+import '../data/tasbeha_habits.dart';
+import 'screens/tasbeha_order.dart';
 import 'screens/new_year.dart';
 import 'screens/more.dart';
 import 'screens/year_summary.dart';
@@ -264,6 +266,12 @@ class TasbehaDayOverlay extends SubScreen {
   final TasbehaDay day;
 }
 
+class TasbehaOrderOverlay extends SubScreen {
+  const TasbehaOrderOverlay(this.book, this.day);
+  final TasbehaBook book;
+  final TasbehaDay day;
+}
+
 class TasbehaReaderOverlay extends SubScreen {
   const TasbehaReaderOverlay(this.book, this.day, this.index, {this.highlight = ''});
   final TasbehaBook book;
@@ -356,7 +364,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
     return switch (top) {
       ChapterOverlay() || BibleMapOverlay() => 'الكتاب المقدس',
       PrayersOverlay() || AgpeyaPrayerOverlay() || LiturgyOverlay() || LiturgyPartOverlay() => 'الأجبية',
-      TasbehaOverlay() || TasbehaBookOverlay() || TasbehaDayOverlay() || TasbehaReaderOverlay() => 'التسبحة',
+      TasbehaOverlay() || TasbehaBookOverlay() || TasbehaDayOverlay() || TasbehaOrderOverlay() || TasbehaReaderOverlay() => 'التسبحة',
       SynaxariumOverlay() || SynaxariumBrowseOverlay() => 'السنكسار والأعياد',
       RadioOverlay() => 'العظات',
       StudyBookOverlay() || StudyGuideOverlay() || StudyReaderOverlay() => 'الدراسة',
@@ -947,7 +955,26 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
         TasbehaBookOverlay(:final book) =>
           TasbehaBookScreen(book: book, onBack: _back, onOpenDay: (d) => _open(TasbehaDayOverlay(book, d))),
         TasbehaDayOverlay(:final book, :final day) => TasbehaDayScreen(
-            book: book, day: day, onBack: _back, onOpenPiece: (i) => _open(TasbehaReaderOverlay(book, day, i))),
+            book: book,
+            day: day,
+            onBack: _back,
+            onOpenPiece: (i) => _open(TasbehaReaderOverlay(book, day, i)),
+            onOpenOrder: () => _open(TasbehaOrderOverlay(book, day))),
+        TasbehaOrderOverlay(:final book, :final day) => TasbehaOrderScreen(
+            dayName: day.name,
+            bookTitle: book.title,
+            defaultOrder: [for (final p in day.pieces) p.id],
+            current: [for (final p in TasbehaHabits.instance.piecesOf(book, day)) p.id],
+            titles: {for (final p in day.pieces) p.id: p.title},
+            onSave: (ids) {
+              TasbehaHabits.instance.saveOrder(book, day, ids);
+              _back();
+            },
+            onReset: () {
+              TasbehaHabits.instance.resetOrder(book, day);
+              _back();
+            },
+            onBack: _back),
         TasbehaReaderOverlay(:final book, :final day, :final index, :final highlight) =>
           TasbehaReaderScreen(book: book, day: day, index: index, highlight: highlight, onBack: _back),
       };

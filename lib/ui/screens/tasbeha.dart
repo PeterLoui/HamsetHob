@@ -7,11 +7,13 @@ import 'package:flutter/services.dart';
 import '../../core/coptic.dart' show ar;
 import '../../data/store.dart';
 import '../../data/tasbeha.dart';
+import '../../data/tasbeha_habits.dart';
 import '../../native/native_bridge.dart';
 import '../coptic_box.dart';
 import '../glass.dart';
 import '../search_highlight.dart';
 import '../theme.dart';
+import 'tasbeha_order.dart';
 
 EdgeInsets _pagePadding(BuildContext context) {
   final pad = MediaQuery.paddingOf(context);
@@ -245,41 +247,69 @@ class TasbehaBookScreen extends StatelessWidget {
 
 /// فهرس اليوم: الأجزاء بالترتيب، وكل قطعة بتفتح في القارئ.
 class TasbehaDayScreen extends StatelessWidget {
-  const TasbehaDayScreen({super.key, required this.book, required this.day, required this.onBack, required this.onOpenPiece});
+  const TasbehaDayScreen({super.key, required this.book, required this.day, required this.onBack, required this.onOpenPiece, this.onOpenOrder});
   final TasbehaBook book;
   final TasbehaDay day;
   final VoidCallback onBack;
+
+  /// بيتبعت له فهرس اللحن بالترتيب الأصلي لليوم (القارئ بيحوّله لترتيبك).
   final ValueChanged<int> onOpenPiece;
+  final VoidCallback? onOpenOrder;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final rows = <Widget>[];
-    var n = 0;
-    for (final s in day.sections) {
-      rows.add(_groupLabel(context, s.title));
-      for (final p in s.pieces) {
-        final i = n++;
-        rows.add(_Row(
-          leading: SizedBox(
-            width: 28,
-            child: Text(ar(i + 1), style: TextStyle(fontSize: 13, color: c.textFaint, fontFeatures: const [FontFeature.tabularFigures()])),
-          ),
-          title: p.title,
-          onTap: () => onOpenPiece(i),
-        ));
-      }
-    }
-    return ListView(
-      padding: _pagePadding(context),
-      children: [
-        ScreenHeader(day.name, subtitle: '${book.title} · ${day.subtitle}', onBack: onBack),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppChip(label: 'ابدأ من الأول', onTap: () => onOpenPiece(0)),
-        ),
-        ...rows,
-      ],
+    return ListenableBuilder(
+      listenable: TasbehaHabits.instance,
+      builder: (context, _) {
+        final mine = TasbehaHabits.instance.hasOrder(book, day);
+        final ordered = TasbehaHabits.instance.piecesOf(book, day);
+        int defIndex(TasbehaPiece p) => day.pieces.indexWhere((x) => x.id == p.id);
+        final rows = <Widget>[];
+        if (mine) {
+          // ترتيبك: قايمة واحدة، وتحت كل لحن اسم قسمه الأصلي
+          String sectionOf(TasbehaPiece p) => day.sections.firstWhere((s) => s.pieces.any((x) => x.id == p.id), orElse: () => day.sections.first).title;
+          for (var i = 0; i < ordered.length; i++) {
+            final p = ordered[i];
+            rows.add(_Row(
+              leading: SizedBox(
+                width: 28,
+                child: Text(ar(i + 1), style: TextStyle(fontSize: 13, color: c.textFaint, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+              title: p.title,
+              subtitle: sectionOf(p),
+              onTap: () => onOpenPiece(defIndex(p)),
+            ));
+          }
+        } else {
+          var n = 0;
+          for (final s in day.sections) {
+            rows.add(_groupLabel(context, s.title));
+            for (final p in s.pieces) {
+              final i = n++;
+              rows.add(_Row(
+                leading: SizedBox(
+                  width: 28,
+                  child: Text(ar(i + 1), style: TextStyle(fontSize: 13, color: c.textFaint, fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+                title: p.title,
+                onTap: () => onOpenPiece(i),
+              ));
+            }
+          }
+        }
+        return ListView(
+          padding: _pagePadding(context),
+          children: [
+            ScreenHeader(day.name, subtitle: '${book.title} · ${day.subtitle}${mine ? ' · ترتيبي' : ''}', onBack: onBack),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              AppChip(label: 'ابدأ من الأول', onTap: () => onOpenPiece(defIndex(ordered.first))),
+              if (onOpenOrder != null) AppChip(label: mine ? 'عدّل ترتيبي' : 'رتّب اليوم', onTap: onOpenOrder!),
+            ]),
+            ...rows,
+          ],
+        );
+      },
     );
   }
 }
@@ -305,9 +335,31 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   double _edgeDrag = 0;
   late TasbehaBook _book = widget.book;
   late TasbehaDay _day = widget.day;
-  late List<TasbehaPiece> _pieces = _day.pieces;
-  late PageController _pages = PageController(initialPage: widget.index);
-  late int _i = widget.index;
+  // الألحان بترتيبك (لو رتّبت اليوم). الفهارس الخارجية (الفهرس والبحث والحفظ) دايماً بالترتيب الأصلي، والتحويل جوه هنا بس
+  late List<TasbehaPiece> _pieces = TasbehaHabits.instance.piecesOf(_book, _day);
+  late int _i = _fromDefault(_day, _pieces, widget.index);
+  late PageController _pages = PageController(initialPage: _i);
+  DateTime _pageSince = DateTime.now();
+
+  static int _fromDefault(TasbehaDay day, List<TasbehaPiece> ordered, int defaultIndex) {
+    if (defaultIndex < 0 || defaultIndex >= day.pieces.length) return 0;
+    final i = ordered.indexWhere((p) => p.id == day.pieces[defaultIndex].id);
+    return i < 0 ? 0 : i;
+  }
+
+  /// فهرس اللحن الحالي بالترتيب الأصلي لليوم (للحفظ والفهرس الجانبي).
+  int _defaultIndexOf(int i) {
+    final k = _day.pieces.indexWhere((p) => p.id == _pieces[i].id);
+    return k < 0 ? i : k;
+  }
+
+  /// اسم القسم اللي فيه اللحن (من غير ما يتأثر بترتيبك).
+  String _sectionFor(int i) {
+    for (final s in _day.sections) {
+      if (s.pieces.any((p) => p.id == _pieces[i].id)) return s.title;
+    }
+    return '';
+  }
   late String _hl = widget.highlight;
   void _clearHl() {
     if (_hl.isNotEmpty) setState(() => _hl = '');
@@ -320,7 +372,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   @override
   void initState() {
     super.initState();
-    TasbehaRepository.forBook(_book).saveLast(_book, _day, _i);
+    TasbehaRepository.forBook(_book).saveLast(_book, _day, _defaultIndexOf(_i));
     NativeBridge.keepScreenOn(true);
   }
 
@@ -333,7 +385,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     final i = (v * (count - 1)).round();
     _pages.jumpToPage(i);
     _scrubTimer?.cancel();
-    setState(() => _scrub = '${_day.sectionOf(i)} · ${_pieces[i].title}');
+    setState(() => _scrub = '${_sectionFor(i)} · ${_pieces[i].title}');
     _scrubTimer = Timer(const Duration(milliseconds: 1100), () {
       if (mounted) setState(() => _scrub = null);
     });
@@ -531,17 +583,20 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   /// [record] بيحفظ مكانك الحالي عشان ترجعله، إلا لو إحنا أصلاً بنرجع.
   void _jump(TasbehaBook book, TasbehaDay day, int index, {bool record = true}) {
     if (identical(day, _day)) {
-      _pages.jumpToPage(index);
+      _pages.jumpToPage(_fromDefault(_day, _pieces, index));
       return;
     }
-    if (record) _history.add((_book, _day, _i));
+    if (record) _history.add((_book, _day, _defaultIndexOf(_i)));
     final old = _pages;
+    final ordered = TasbehaHabits.instance.piecesOf(book, day);
+    final cur = _fromDefault(day, ordered, index);
     setState(() {
       _book = book;
       _day = day;
-      _pieces = day.pieces;
-      _i = index;
-      _pages = PageController(initialPage: index);
+      _pieces = ordered;
+      _i = cur;
+      _pages = PageController(initialPage: cur);
+      _pageSince = DateTime.now();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     TasbehaRepository.forBook(book).saveLast(book, day, index);
@@ -550,7 +605,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
   Future<void> _openIndex() async {
     final lib = await TasbehaRepository.forBook(_book).load();
     if (!mounted) return;
-    await showTasbehaIndex(context, library: lib, book: _book, day: _day, index: _i, onPick: _jump);
+    await showTasbehaIndex(context, library: lib, book: _book, day: _day, index: _defaultIndexOf(_i), onPick: _jump);
   }
 
   /// يرجّعك للمكان اللي كنت بتقرا فيه قبل ما تنتقل ليوم تاني.
@@ -566,6 +621,24 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
     _scrubTimer?.cancel();
     _pages.dispose();
     super.dispose();
+  }
+
+  /// «التالي حسب عادتك» في آخر اللحن: لو اللحن المتوقّع غير اللي بعده بالترتيب، ومتأكدين منه كفاية.
+  Widget _nextSuggestion(int i) {
+    final h = TasbehaHabits.instance;
+    final next = i + 1 < _pieces.length ? _pieces[i + 1].id : null;
+    final s = h.suggest(_pieces[i].id, _pieces.map((p) => p.id), defaultNext: next);
+    if (s == null) return const SizedBox.shrink();
+    final to = _pieces.indexWhere((p) => p.id == s.id);
+    if (to < 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: NextHymnCard(
+        title: _pieces[to].title,
+        basis: 'بعد «${_pieces[i].title}» رحتله ${ar(s.count)} مرات من ${ar(s.total)}',
+        onOpen: () => _pages.animateToPage(to, duration: const Duration(milliseconds: 320), curve: const Cubic(0.22, 1, 0.36, 1)),
+      ),
+    );
   }
 
   @override
@@ -598,7 +671,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
       child: Column(children: [
         if (chrome && !land)
           ScreenHeader(
-            _day.sectionOf(_i),
+            _sectionFor(_i),
             subtitle: '${_day.name} · ${ar(_i + 1)} من ${ar(count)}',
             onBack: widget.onBack,
             trailing: actions,
@@ -609,7 +682,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
             child: Row(children: [
               IconButton(icon: Icon(Icons.arrow_back, color: c.text), onPressed: widget.onBack, tooltip: 'رجوع'),
               Expanded(
-                child: Text('${_day.sectionOf(_i)} · ${ar(_i + 1)} من ${ar(count)}',
+                child: Text('${_sectionFor(_i)} · ${ar(_i + 1)} من ${ar(count)}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.textSoft)),
               ),
               actions,
@@ -657,8 +730,11 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
             controller: _pages,
             itemCount: count,
             onPageChanged: (i) {
+              final from = _pieces[_i].id;
+              TasbehaHabits.instance.record(from, _pieces[i].id, DateTime.now().difference(_pageSince));
+              _pageSince = DateTime.now();
               setState(() => _i = i);
-              TasbehaRepository.forBook(_book).saveLast(_book, _day, i);
+              TasbehaRepository.forBook(_book).saveLast(_book, _day, _defaultIndexOf(i));
             },
             itemBuilder: (context, i) {
               final p = _pieces[i];
@@ -674,6 +750,7 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
                           : _stanzaView(context, g, land, showAr, coptic),
                     ),
                   if (i == count - 1) Text(_pieces[i].id.startsWith('st_') ? 'النص: st-takla.org' : 'النص: stgeorgesaman.com', style: TextStyle(fontSize: 11, color: c.textFaint)),
+                  _nextSuggestion(i),
                 ],
               );
             },

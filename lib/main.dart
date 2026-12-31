@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import 'audio/radio_player.dart';
+import 'data/tasbeha_habits.dart';
 import 'data/books.dart';
 import 'data/reading_habit.dart';
 import 'data/verse_fixes.dart';
@@ -48,6 +49,7 @@ Future<void> main() async {
   await ReadingLog.load();
   await UsageLog.load();
   await ReadingHabit.load();
+  await TasbehaHabits.load();
   UsageLog.instance.recordOpen();
   await SermonDownloads.load();
   await MemoryStore.load();
