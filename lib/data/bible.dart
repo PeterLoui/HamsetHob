@@ -7,7 +7,9 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'verse_fixes.dart';
 import '../core/coptic.dart';
+import '../core/season.dart';
 import 'net.dart';
 
 class Book {
@@ -73,7 +75,17 @@ final List<Book> books = [
   for (var i = 0; i < _bookData.length; i++) Book(i + 1, _bookData[i][0] as String, _bookData[i][1] as int),
 ];
 
-String cleanVerse(String raw) => raw.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+/// ينضّف نص الآية من وسوم HTML ومن رموز تالفة في المصدر (bolls.life، ترجمة SVD بالتشكيل):
+/// - ÷ (٣٠ مرة، زي «حَق÷» في فيلبي ٤:٨) و¾ (مرة) و E (٥ مرات، زي «طَبِيبE»): دي تنوين وشدّة اتبوّظوا في البيانات نفسها، فبنشيلها.
+///   (التشكيل بيفضل ناقص حرف في الكلمات دي، لكن النص مقروء. ما بنخمّنش حركة مش متأكدين منها.)
+/// - P (١١٩ مرة في رسالة بطرس الأولى/الثانية): علامة فقرة مش جزء من النص.
+/// - الواصلة الناعمة (غير مرئية)، وبتبوّظ البحث.
+String cleanVerse(String raw) => raw
+    .replaceAll(RegExp(r'<[^>]+>'), '')
+    .replaceAll(RegExp('[÷¾\u00AD]'), '')
+    .replaceAll(RegExp('[PE]'), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
 /// الكتاب المقدس (ترجمة فاندايك SVD) عبر bolls.life، مع نسخة كاملة اختيارية على الجهاز.
 class BibleRepository {
@@ -102,7 +114,7 @@ class BibleRepository {
     final db = await _database();
     final rows = await db.query('verses',
         columns: ['verse', 'text'], where: 'book = ? AND chapter = ?', whereArgs: [book, chapter], orderBy: 'verse');
-    if (rows.isNotEmpty) return [for (final r in rows) Verse(r['verse'] as int, r['text'] as String)];
+    if (rows.isNotEmpty) return [for (final r in rows) Verse(r['verse'] as int, fixVerse(book, chapter, r['verse'] as int, r['text'] as String))];
 
     final prefs = await SharedPreferences.getInstance();
     final cacheKey = 'chapter_$book:$chapter';
@@ -112,7 +124,7 @@ class BibleRepository {
       await prefs.setString(cacheKey, json);
     }
     final list = jsonDecode(json) as List;
-    return [for (final o in list) Verse(o['verse'] as int, cleanVerse(o['text'] as String))];
+    return [for (final o in list) Verse(o['verse'] as int, fixVerse(book, chapter, o['verse'] as int, o['text'] as String))];
   }
 
   /// رسالة اليوم: آية عشوائية من العهدين، ثابتة طوال اليوم ما لم يُطلب غيرها.
@@ -124,8 +136,39 @@ class BibleRepository {
     if (!forceNew && saved != null) {
       final o = jsonDecode(saved) as Map<String, dynamic>;
       if (o['date'] == day) {
-        return DailyVerse(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), o['text'] as String);
+        return DailyVerse(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), fixVerse(o['book'] as int, o['chapter'] as int, o['verse'] as int, o['text'] as String));
       }
+    }
+    // في صوم الميلاد رسالة اليوم من نبوات الميلاد وبشارته (وزرار «رسالة أخرى» بيتنقّل بينها)
+    final lent = LentSeason.of(today);
+    final lentVerse = LentSeason.verseFor(lent);
+    if (lentVerse != null) {
+      // الصوم الكبير والبصخة والقيامة: رسالة اليوم من آيات الموسم (والزرار بيجيب آية تانية من نفس المجموعة)
+      final pool = lent.holyWeek ? passionVerses : (lent.easterWeek ? resurrectionVerses : lentVerses);
+      final r = forceNew ? pool[Random().nextInt(pool.length)] : lentVerse;
+      try {
+        final verses = await chapter(r.book, r.chapter);
+        final v = verses.firstWhere((x) => x.number == r.verse);
+        await prefs.setString(
+          dailyVerseKey,
+          jsonEncode({'date': day, 'book': r.book, 'chapter': r.chapter, 'verse': v.number, 'text': v.text}),
+        );
+        return DailyVerse(r, v.text);
+      } catch (_) {/* نكمّل بالعشوائية */}
+    }
+    final season = NativitySeason.of(today);
+    if (season.inFast) {
+      final shift = forceNew ? 1 + Random().nextInt(nativityVerses.length - 1) : 0;
+      final r = NativitySeason.verseForDay(season.dayOfFast, shift: shift);
+      try {
+        final verses = await chapter(r.book, r.chapter);
+        final v = verses.firstWhere((x) => x.number == r.verse);
+        await prefs.setString(
+          dailyVerseKey,
+          jsonEncode({'date': day, 'book': r.book, 'chapter': r.chapter, 'verse': v.number, 'text': v.text}),
+        );
+        return DailyVerse(r, v.text);
+      } catch (_) {/* لو الآية مش متاحة نكمّل بالعشوائية */}
     }
     final (book, chap) = _randomChapter();
     final verses = await chapter(book, chap);
@@ -160,7 +203,7 @@ class BibleRepository {
           limit: 300);
       return [
         for (final r in rows)
-          SearchHit(VerseRef(r['book'] as int, r['chapter'] as int, r['verse'] as int), r['text'] as String)
+          SearchHit(VerseRef(r['book'] as int, r['chapter'] as int, r['verse'] as int), fixVerse(r['book'] as int, r['chapter'] as int, r['verse'] as int, r['text'] as String))
       ];
     }
     final json = await getJson('https://bolls.life/v2/find/$_translation?search=${Uri.encodeQueryComponent(q)}'
@@ -169,7 +212,7 @@ class BibleRepository {
     return [
       for (final o in results)
         if ((o['book'] as int) <= 66)
-          SearchHit(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), cleanVerse(o['text'] as String))
+          SearchHit(VerseRef(o['book'] as int, o['chapter'] as int, o['verse'] as int), fixVerse(o['book'] as int, o['chapter'] as int, o['verse'] as int, o['text'] as String))
     ];
   }
 
@@ -189,7 +232,7 @@ class BibleRepository {
       for (final o in list) {
         final book = o['book'] as int;
         if (book < 1 || book > 66) continue;
-        final text = cleanVerse(o['text'] as String);
+        final text = fixVerse(book, o['chapter'] as int, o['verse'] as int, o['text'] as String);
         batch.insert(
           'verses',
           {'book': book, 'chapter': o['chapter'], 'verse': o['verse'], 'text': text, 'plain': normalizeArabic(text)},
