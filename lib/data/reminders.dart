@@ -76,6 +76,19 @@ class Reminders {
         });
       }
     }
+    // تهنئة رأس السنة: أول لحظة في ١ يناير الجاي (لو قريب)، وبتفتح شاشة آية السنة
+    if (s.feastReminders) {
+      final ny = DateTime(now.year + 1, 1, 1);
+      if (ny.difference(now).inDays <= 14) {
+        out.add({
+          'id': 96,
+          'title': 'كل سنة وأنت طيب ${_ar(ny.year)} ✝️',
+          'body': 'اختار آية سنتك واكتب نيتك',
+          'at': ny.millisecondsSinceEpoch,
+          'prayer': 'newyear',
+        });
+      }
+    }
     return out;
   }
 

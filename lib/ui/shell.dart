@@ -31,6 +31,7 @@ import 'update_dialog.dart';
 import 'screens/journal.dart';
 import 'snow.dart';
 import 'splash.dart';
+import 'screens/new_year.dart';
 import 'screens/more.dart';
 import 'screens/year_summary.dart';
 import 'screens/radio.dart';
@@ -181,6 +182,10 @@ class CalendarOverlay extends SubScreen {
 
 class JournalOverlay extends SubScreen {
   const JournalOverlay();
+}
+
+class NewYearOverlay extends SubScreen {
+  const NewYearOverlay();
 }
 
 class EasyOverlay extends SubScreen {
@@ -569,6 +574,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
     final s = AppSettings.instance;
     NativeBridge.scheduleMorning(s.morningEnabled, s.morningMinutes);
     Reminders.sync();
+    // أول أسبوع في يناير: شاشة رأس السنة مرة واحدة
+    shouldShowNewYear(DateTime.now()).then((yes) {
+      if (yes && mounted && !_overlays.any((o) => o is NewYearOverlay)) _open(const NewYearOverlay());
+    });
     // تحديث من GitHub: فحص عند فتح التطبيق، وإشعار «نسخة جديدة» بيفتح نفس الشاشة
     NativeBridge.onOpenUpdate = () => _checkUpdate(force: true);
     NativeBridge.takeLaunchUpdate().then((yes) {
@@ -605,6 +614,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
   }
 
   Future<void> _openPrayerById(String id) async {
+    if (id == 'newyear') {
+      if (mounted) _open(const NewYearOverlay());
+      return;
+    }
     // إشعار تذكير القراءة: «bible:كتاب.إصحاح»
     if (id.startsWith('bible:')) {
       final p = id.substring(6).split('.');
@@ -773,6 +786,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
       };
 
   Widget _overlayBody(SubScreen o) => switch (o) {
+        NewYearOverlay() => NewYearScreen(onBack: _back),
         ChapterOverlay(:final ref, :final highlight) =>
           KeepAwake(child: ChapterScreen(key: ValueKey(ref), start: ref, highlight: highlight, onBack: _back, onOpenCommentary: _openChapterCommentary)),
         SynaxariumOverlay(:final date) => SynaxariumScreen(
