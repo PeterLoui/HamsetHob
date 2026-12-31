@@ -137,7 +137,8 @@
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".InstallReceiver" android:exported="false" />
         <receiver android:name=".UpdateCheckReceiver" android:exported="false" />
-        <receiver android:name=".UpdateDownloadReceiver" android:exported="false">
+        <!-- مدير التنزيل (تطبيق تاني) هو اللي بيبعت «التنزيل خلص»، فلازم يكون exported وإلا الإشعار مابيوصلش والتركيب مابيبدأش. الفحص جوه الكود بيتأكد إن المعرّف والملف بتوعنا -->
+        <receiver android:name=".UpdateDownloadReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>

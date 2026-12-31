@@ -237,9 +237,13 @@ object AppUpdates {
     }
 
     /** التنزيل خلص (من الريسيفر): نطابق الحجم والبصمة وبعدين نجهّز التركيب. من خيط خلفي. */
+    @Synchronized
     fun onDownloadDone(ctx: Context, id: Long) {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (id != p.getLong("dl_id", -1)) return
+        // اتعالج قبل كده (الريسيفر والمتابعة من الشاشة ممكن يجيوا مع بعض)
+        val doneBuild = p.getLong("ready_build", 0)
+        if (doneBuild != 0L && doneBuild == p.getLong("dl_build", 0) && p.getString("ready_path", null)?.let { File(it).exists() } == true) return
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val ok = dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
             c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
@@ -278,6 +282,7 @@ object AppUpdates {
      * بنركّب النسخة الجاهزة لو: التطبيق في الخلفية، ومفيش صوت شغال (التركيب بيقفل التطبيق)، والإذن متاح،
      * ولسه ماجرّبناش نركّب النسخة دي (عشان مانكرّرش لو المستخدم رفض).
      */
+    @Synchronized
     fun installReady(ctx: Context) {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val path = p.getString("ready_path", null) ?: return
@@ -329,7 +334,12 @@ object AppUpdates {
                 if (!c.moveToFirst()) return "idle"
                 when (c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
                     DownloadManager.STATUS_FAILED -> "failed"
-                    DownloadManager.STATUS_SUCCESSFUL -> if (p.getInt("dl_fails", 0) > 0) "failed" else "downloading:100"
+                    DownloadManager.STATUS_SUCCESSFUL -> if (p.getInt("dl_fails", 0) > 0) "failed" else {
+                        // التنزيل خلص بس إشعار النظام ماوصلش (أو لسه): نكمّل بنفسنا من هنا بدل ما نفضل واقفين على ١٠٠٪
+                        val id = p.getLong("dl_id", -1)
+                        Thread { try { onDownloadDone(ctx, id) } catch (_: Exception) {} }.start()
+                        "downloading:100"
+                    }
                     else -> {
                         val got = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
                         val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)).let { if (it > 0) it else p.getLong("dl_size", 0) }
