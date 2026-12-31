@@ -647,6 +647,8 @@ class _TasbehaReaderScreenState extends State<TasbehaReaderScreen> {
             ),
           ),
         Expanded(
+          // مفتاح ثابت: الهيدر والفوتر بيختفوا ويظهروا في العرض الأفقي، ومن غير مفتاح فلاتر بيعيد بناء النص من أوله ويضيّع مكانك
+          key: const ValueKey('tasbeha-body'),
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTap: land ? () => setState(() => _chrome = !_chrome) : null,
